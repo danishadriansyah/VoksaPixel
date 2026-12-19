@@ -1,0 +1,691 @@
+import { create } from 'zustand';
+import { ENDESGA_32, PALETTE_PRESETS } from '../data/palettes';
+import { applyCommands, createProject, generateId } from '../engine/commandDispatcher';
+import { normalizeColor } from '../engine/pixelMath';
+import type { StrokePreview } from '../engine/renderer';
+import type {
+  CanvasCommand,
+  EngineExportConfig,
+  GridPoint,
+  PalettePreset,
+  Project,
+  ToolType,
+} from '../types/editor';
+
+const MAX_HISTORY = 100;
+const STORAGE_KEY = 'pixelforge_autosave_v1';
+const CUSTOM_PALETTES_KEY = 'pixelforge_custom_palettes_v1';
+
+interface HistoryOptions {
+  coalesceKey?: string;
+}
+
+interface EditorState {
+  // Core Serializable Project & Undo/Redo History
+  project: Project;
+  past: Project[];
+  future: Project[];
+  lastCoalesceKey: string | null;
+
+  // Active Selection & Editor UI State
+  activeTool: ToolType;
+  activeColor: string;
+  secondaryColor: string;
+  rectangleFilled: boolean;
+  activeLayerId: string;
+  activeFrameIndex: number;
+
+  // Palette State
+  palettePresetId: string;
+  paletteColors: string[];
+  customPalettes: PalettePreset[];
+
+  // Viewport & Timeline Controls
+  zoom: number;
+  panX: number;
+  panY: number;
+  viewportFitNonce: number;
+  showGrid: boolean;
+  onionSkin: boolean;
+  isPlaying: boolean;
+  fps: number;
+
+  // Transient / Ephemeral Interaction State
+  activeTagLoopId: string | null;
+  hoverPixel: GridPoint | null;
+  strokePreview: StrokePreview | null;
+  toastMessage: string | null;
+  showStartupModal: boolean;
+  showResizeModal: boolean;
+  showPaletteManager: boolean;
+  showExportModal: boolean;
+  showSandboxModal: boolean;
+  engineExportConfig: EngineExportConfig;
+
+  // Core Actions (Mutation + History)
+  executeCommands: (commands: CanvasCommand[], options?: HistoryOptions) => boolean;
+  undo: () => void;
+  redo: () => void;
+
+  // Project Lifecycle
+  createNewProject: (width: number, height: number, name?: string) => void;
+  loadProject: (project: Project) => void;
+  renameProject: (name: string) => void;
+
+  // Tool & Color Actions
+  setActiveTool: (tool: ToolType) => void;
+  setActiveColor: (color: string) => void;
+  setSecondaryColor: (color: string) => void;
+  swapColors: () => void;
+  setRectangleFilled: (filled: boolean) => void;
+  setActiveLayerId: (layerId: string) => void;
+  setActiveFrameIndex: (frameIndex: number) => void;
+
+  // Palette Actions
+  applyPalettePreset: (presetId: string) => void;
+  addPaletteColor: (color: string) => void;
+  removePaletteColor: (color: string) => void;
+  createCustomPalette: (name: string, colors?: string[]) => string;
+  duplicatePaletteToCustom: (sourcePresetId: string, newName?: string) => string | null;
+  renameCustomPalette: (id: string, name: string) => void;
+  deleteCustomPalette: (id: string) => void;
+  updateCustomPaletteColors: (id: string, colors: string[]) => void;
+
+  // Viewport & Playback Actions
+  setZoomAndPan: (zoom: number, panX: number, panY: number) => void;
+  requestViewportFit: () => void;
+  toggleGrid: () => void;
+  toggleOnionSkin: () => void;
+  setPlaying: (playing: boolean) => void;
+  togglePlaying: () => void;
+  setFps: (fps: number) => void;
+
+  // Transient UI Actions
+  setActiveTagLoopId: (tagId: string | null) => void;
+  setHoverPixel: (pixel: GridPoint | null) => void;
+  setStrokePreview: (preview: StrokePreview | null) => void;
+  showToast: (message: string) => void;
+  setShowStartupModal: (open: boolean) => void;
+  setShowResizeModal: (open: boolean) => void;
+  setShowPaletteManager: (open: boolean) => void;
+  setShowExportModal: (open: boolean) => void;
+  setShowSandboxModal: (open: boolean) => void;
+  setEngineExportConfig: (patch: Partial<EngineExportConfig>) => void;
+}
+
+function loadCustomPalettes(): PalettePreset[] {
+  try {
+    if (typeof window === 'undefined') return [];
+    const raw = window.localStorage.getItem(CUSTOM_PALETTES_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter(
+        (item): item is PalettePreset =>
+          Boolean(item) &&
+          typeof item === 'object' &&
+          typeof (item as PalettePreset).id === 'string' &&
+          typeof (item as PalettePreset).name === 'string' &&
+          Array.isArray((item as PalettePreset).colors) &&
+          (item as PalettePreset).colors.length > 0
+      )
+      .map((item) => ({
+        id: item.id,
+        name: item.name,
+        colors: item.colors
+          .map((c) => normalizeColor(c))
+          .filter((c): c is string => c !== null),
+        isCustom: true,
+      }))
+      .filter((item) => item.colors.length > 0);
+  } catch {
+    return [];
+  }
+}
+
+function saveCustomPalettes(palettes: PalettePreset[]): void {
+  try {
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem(CUSTOM_PALETTES_KEY, JSON.stringify(palettes));
+    }
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+function matchPalettePresetId(
+  colors: string[],
+  customPalettes: PalettePreset[],
+  preferredId?: string
+): string {
+  if (preferredId) {
+    const preferred =
+      customPalettes.find((p) => p.id === preferredId) ??
+      PALETTE_PRESETS.find((p) => p.id === preferredId);
+    if (
+      preferred &&
+      preferred.colors.length === colors.length &&
+      preferred.colors.every((c, idx) => c === colors[idx])
+    ) {
+      return preferred.id;
+    }
+  }
+  const all = [...PALETTE_PRESETS, ...customPalettes];
+  const matched = all.find(
+    (p) =>
+      p.colors.length === colors.length &&
+      p.colors.every((c, idx) => c === colors[idx])
+  );
+  return matched ? matched.id : 'custom';
+}
+
+function loadSavedProject(): Project | null {
+  try {
+    if (typeof window === 'undefined') return null;
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Project;
+    if (
+      parsed &&
+      typeof parsed.width === 'number' &&
+      typeof parsed.height === 'number' &&
+      Array.isArray(parsed.layers) &&
+      parsed.layers.length > 0 &&
+      Array.isArray(parsed.frames) &&
+      parsed.frames.length > 0
+    ) {
+      return {
+        ...parsed,
+        frameTags: Array.isArray(parsed.frameTags) ? parsed.frameTags : [],
+        palette:
+          Array.isArray(parsed.palette) && parsed.palette.length > 0
+            ? parsed.palette
+            : ENDESGA_32.slice(),
+      };
+    }
+  } catch {
+    // Ignore corrupted autosave
+  }
+  return null;
+}
+
+function saveProjectToStorage(project: Project): void {
+  try {
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(project));
+    }
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+const savedProject = loadSavedProject();
+const initialCustomPalettes = loadCustomPalettes();
+const initialProject = savedProject ?? createProject(32, 32, 'Untitled Sprite');
+const initialPaletteColors = initialProject.palette?.length
+  ? initialProject.palette
+  : ENDESGA_32.slice();
+let toastTimer: ReturnType<typeof setTimeout> | null = null;
+
+export const useEditorStore = create<EditorState>((set, get) => ({
+  project: initialProject,
+  past: [],
+  future: [],
+  lastCoalesceKey: null,
+
+  activeTool: 'pencil',
+  activeColor: '#e43b44',
+  secondaryColor: '#ffffff',
+  rectangleFilled: false,
+  activeLayerId: initialProject.layers[0].id,
+  activeFrameIndex: 0,
+
+  palettePresetId: matchPalettePresetId(initialPaletteColors, initialCustomPalettes),
+  paletteColors: initialPaletteColors,
+  customPalettes: initialCustomPalettes,
+
+  zoom: 14,
+  panX: 0,
+  panY: 0,
+  viewportFitNonce: 1,
+  showGrid: true,
+  onionSkin: false,
+  isPlaying: false,
+  fps: 8,
+
+  activeTagLoopId: null,
+  hoverPixel: null,
+  strokePreview: null,
+  toastMessage: null,
+  showStartupModal: !savedProject,
+  showResizeModal: false,
+  showPaletteManager: false,
+  showExportModal: false,
+  showSandboxModal: false,
+  engineExportConfig: {
+    scale: 1,
+    columns: 0,
+    padding: 1,
+  },
+
+  executeCommands: (commands: CanvasCommand[], options?: HistoryOptions) => {
+    const state = get();
+    const result = applyCommands(state.project, commands);
+
+    if (!result.changed) {
+      return false;
+    }
+
+    const coalesceKey = options?.coalesceKey ?? null;
+    const canCoalesce =
+      coalesceKey !== null &&
+      coalesceKey === state.lastCoalesceKey &&
+      state.past.length > 0 &&
+      state.future.length === 0;
+
+    const nextPast = canCoalesce
+      ? state.past
+      : state.past.length >= MAX_HISTORY
+      ? [...state.past.slice(state.past.length - MAX_HISTORY + 1), state.project]
+      : [...state.past, state.project];
+
+    let nextActiveLayerId = state.activeLayerId;
+    if (result.createdLayerId) {
+      nextActiveLayerId = result.createdLayerId;
+    } else if (!result.project.layers.some((l) => l.id === nextActiveLayerId)) {
+      const prevIdx = state.project.layers.findIndex((l) => l.id === state.activeLayerId);
+      const fallbackIdx = Math.max(0, Math.min(result.project.layers.length - 1, prevIdx));
+      nextActiveLayerId = result.project.layers[fallbackIdx]?.id ?? result.project.layers[0].id;
+    }
+
+    let nextActiveFrameIndex = state.activeFrameIndex;
+    if (result.createdFrameIndex !== undefined) {
+      nextActiveFrameIndex = result.createdFrameIndex;
+    } else if (nextActiveFrameIndex >= result.project.frames.length) {
+      nextActiveFrameIndex = Math.max(0, result.project.frames.length - 1);
+    }
+
+    const nextActiveTagLoopId =
+      state.activeTagLoopId &&
+      result.project.frameTags.some((t) => t.id === state.activeTagLoopId)
+        ? state.activeTagLoopId
+        : null;
+
+    const nextPalette =
+      result.project.palette && result.project.palette.length > 0
+        ? result.project.palette
+        : state.paletteColors;
+    const nextPresetId = matchPalettePresetId(
+      nextPalette,
+      state.customPalettes,
+      state.palettePresetId
+    );
+
+    saveProjectToStorage(result.project);
+
+    set({
+      project: result.project,
+      past: nextPast,
+      future: [],
+      lastCoalesceKey: coalesceKey,
+      activeLayerId: nextActiveLayerId,
+      activeFrameIndex: nextActiveFrameIndex,
+      activeTagLoopId: nextActiveTagLoopId,
+      paletteColors: nextPalette,
+      palettePresetId: nextPresetId,
+    });
+
+    return true;
+  },
+
+  undo: () => {
+    const state = get();
+    if (state.past.length === 0) return;
+
+    const previous = state.past[state.past.length - 1];
+    const nextPast = state.past.slice(0, -1);
+    const nextFuture = [state.project, ...state.future].slice(0, MAX_HISTORY);
+
+    const activeLayerStillExists = previous.layers.some(
+      (l) => l.id === state.activeLayerId
+    );
+    const nextActiveLayerId = activeLayerStillExists
+      ? state.activeLayerId
+      : previous.layers[previous.layers.length - 1].id;
+    const nextActiveFrameIndex = Math.max(
+      0,
+      Math.min(previous.frames.length - 1, state.activeFrameIndex)
+    );
+
+    const restoredPalette =
+      previous.palette && previous.palette.length > 0
+        ? previous.palette
+        : state.paletteColors;
+
+    saveProjectToStorage(previous);
+
+    set({
+      project: previous,
+      past: nextPast,
+      future: nextFuture,
+      lastCoalesceKey: null,
+      activeLayerId: nextActiveLayerId,
+      activeFrameIndex: nextActiveFrameIndex,
+      activeTagLoopId:
+        state.activeTagLoopId &&
+        previous.frameTags?.some((t) => t.id === state.activeTagLoopId)
+          ? state.activeTagLoopId
+          : null,
+      paletteColors: restoredPalette,
+      strokePreview: null,
+    });
+  },
+
+  redo: () => {
+    const state = get();
+    if (state.future.length === 0) return;
+
+    const next = state.future[0];
+    const nextFuture = state.future.slice(1);
+    const nextPast = [...state.past, state.project].slice(-MAX_HISTORY);
+
+    const activeLayerStillExists = next.layers.some(
+      (l) => l.id === state.activeLayerId
+    );
+    const nextActiveLayerId = activeLayerStillExists
+      ? state.activeLayerId
+      : next.layers[next.layers.length - 1].id;
+    const nextActiveFrameIndex = Math.max(
+      0,
+      Math.min(next.frames.length - 1, state.activeFrameIndex)
+    );
+
+    const restoredPalette =
+      next.palette && next.palette.length > 0
+        ? next.palette
+        : state.paletteColors;
+
+    saveProjectToStorage(next);
+
+    set({
+      project: next,
+      past: nextPast,
+      future: nextFuture,
+      lastCoalesceKey: null,
+      activeLayerId: nextActiveLayerId,
+      activeFrameIndex: nextActiveFrameIndex,
+      activeTagLoopId:
+        state.activeTagLoopId &&
+        next.frameTags?.some((t) => t.id === state.activeTagLoopId)
+          ? state.activeTagLoopId
+          : null,
+      paletteColors: restoredPalette,
+      strokePreview: null,
+    });
+  },
+
+  createNewProject: (width, height, name) => {
+    const nextProject = createProject(width, height, name || 'Untitled Sprite');
+    saveProjectToStorage(nextProject);
+    set((s) => ({
+      project: nextProject,
+      past: [],
+      future: [],
+      activeLayerId: nextProject.layers[0].id,
+      activeFrameIndex: 0,
+      activeTagLoopId: null,
+      palettePresetId: 'endesga-32',
+      paletteColors: nextProject.palette.slice(),
+      isPlaying: false,
+      strokePreview: null,
+      hoverPixel: null,
+      showStartupModal: false,
+      viewportFitNonce: s.viewportFitNonce + 1,
+    }));
+  },
+
+  loadProject: (project) => {
+    const normalized: Project = {
+      ...project,
+      frameTags: Array.isArray(project.frameTags) ? project.frameTags : [],
+      palette:
+        Array.isArray(project.palette) && project.palette.length > 0
+          ? project.palette
+          : ENDESGA_32.slice(),
+    };
+    saveProjectToStorage(normalized);
+    set((s) => ({
+      project: normalized,
+      past: [],
+      future: [],
+      activeLayerId: normalized.layers[0]?.id ?? '',
+      activeFrameIndex: 0,
+      activeTagLoopId: null,
+      paletteColors: normalized.palette.slice(),
+      palettePresetId: 'custom',
+      isPlaying: false,
+      strokePreview: null,
+      hoverPixel: null,
+      showStartupModal: false,
+      viewportFitNonce: s.viewportFitNonce + 1,
+    }));
+  },
+
+  renameProject: (name) => {
+    set((s) => {
+      const updated = { ...s.project, name: name.trim() || 'Untitled Sprite' };
+      saveProjectToStorage(updated);
+      return { project: updated };
+    });
+  },
+
+  setActiveTool: (tool) => set({ activeTool: tool, strokePreview: null }),
+
+  setActiveColor: (color) => {
+    const norm = normalizeColor(color);
+    if (norm) set({ activeColor: norm });
+  },
+
+  setSecondaryColor: (color) => {
+    const norm = normalizeColor(color);
+    if (norm) set({ secondaryColor: norm });
+  },
+
+  swapColors: () =>
+    set((s) => ({
+      activeColor: s.secondaryColor,
+      secondaryColor: s.activeColor,
+    })),
+
+  setRectangleFilled: (filled) => set({ rectangleFilled: filled }),
+
+  setActiveLayerId: (layerId) =>
+    set((s) =>
+      s.project.layers.some((l) => l.id === layerId)
+        ? { activeLayerId: layerId, strokePreview: null }
+        : s
+    ),
+
+  setActiveFrameIndex: (frameIndex) =>
+    set((s) => ({
+      activeFrameIndex: Math.max(
+        0,
+        Math.min(s.project.frames.length - 1, frameIndex)
+      ),
+      strokePreview: null,
+    })),
+
+  applyPalettePreset: (presetId) => {
+    const state = get();
+    const preset =
+      state.customPalettes.find((p) => p.id === presetId) ??
+      PALETTE_PRESETS.find((p) => p.id === presetId);
+    if (!preset) return;
+    get().executeCommands([{ type: 'SET_PALETTE', colors: preset.colors, mode: 'replace' }]);
+    set({
+      palettePresetId: preset.id,
+      paletteColors: preset.colors.slice(),
+    });
+  },
+
+  addPaletteColor: (color) => {
+    const norm = normalizeColor(color);
+    if (!norm) return;
+    const state = get();
+    if (state.paletteColors.includes(norm)) return;
+    const nextColors = [...state.paletteColors, norm];
+    const customMatch = state.customPalettes.find((p) => p.id === state.palettePresetId);
+    if (customMatch) {
+      get().updateCustomPaletteColors(customMatch.id, nextColors);
+    } else {
+      get().executeCommands([{ type: 'SET_PALETTE', colors: [norm], mode: 'append' }]);
+    }
+  },
+
+  removePaletteColor: (color) => {
+    const norm = normalizeColor(color);
+    if (!norm) return;
+    const state = get();
+    const current = state.paletteColors;
+    if (current.length <= 1) return;
+    const filtered = current.filter((c) => c !== norm);
+    const customMatch = state.customPalettes.find((p) => p.id === state.palettePresetId);
+    if (customMatch) {
+      get().updateCustomPaletteColors(customMatch.id, filtered);
+    } else {
+      get().executeCommands([{ type: 'SET_PALETTE', colors: filtered, mode: 'replace' }]);
+    }
+  },
+
+  createCustomPalette: (name, colors) => {
+    const cleanColors = (colors ?? [get().activeColor])
+      .map((c) => normalizeColor(c))
+      .filter((c): c is string => c !== null);
+    const finalColors = cleanColors.length > 0 ? Array.from(new Set(cleanColors)) : ['#ffffff'];
+    const id = generateId('pal');
+    const newPreset: PalettePreset = {
+      id,
+      name: name.trim() || `Custom ${get().customPalettes.length + 1}`,
+      colors: finalColors,
+      isCustom: true,
+    };
+    const nextList = [...get().customPalettes, newPreset];
+    saveCustomPalettes(nextList);
+    set({ customPalettes: nextList, palettePresetId: id });
+    get().executeCommands([{ type: 'SET_PALETTE', colors: finalColors, mode: 'replace' }]);
+    return id;
+  },
+
+  duplicatePaletteToCustom: (sourcePresetId, newName) => {
+    const state = get();
+    const src =
+      state.customPalettes.find((p) => p.id === sourcePresetId) ??
+      PALETTE_PRESETS.find((p) => p.id === sourcePresetId);
+    const baseColors = src ? src.colors : state.paletteColors;
+    const targetName = newName?.trim() || `${src?.name ?? 'Palette'} Copy`;
+    return get().createCustomPalette(targetName, baseColors);
+  },
+
+  renameCustomPalette: (id, name) => {
+    const trimmed = name.trim();
+    if (!trimmed) return;
+    set((s) => {
+      const nextList = s.customPalettes.map((p) =>
+        p.id === id ? { ...p, name: trimmed } : p
+      );
+      saveCustomPalettes(nextList);
+      return { customPalettes: nextList };
+    });
+  },
+
+  deleteCustomPalette: (id) => {
+    const state = get();
+    const nextList = state.customPalettes.filter((p) => p.id !== id);
+    saveCustomPalettes(nextList);
+    set({ customPalettes: nextList });
+    if (state.palettePresetId === id) {
+      get().applyPalettePreset('endesga-32');
+    }
+  },
+
+  updateCustomPaletteColors: (id, colors) => {
+    const clean = Array.from(
+      new Set(
+        colors
+          .map((c) => normalizeColor(c))
+          .filter((c): c is string => c !== null)
+      )
+    );
+    if (clean.length === 0) return;
+
+    set((s) => {
+      const nextList = s.customPalettes.map((p) =>
+        p.id === id ? { ...p, colors: clean } : p
+      );
+      saveCustomPalettes(nextList);
+      return { customPalettes: nextList };
+    });
+
+    if (get().palettePresetId === id) {
+      get().executeCommands([{ type: 'SET_PALETTE', colors: clean, mode: 'replace' }]);
+      set({ palettePresetId: id, paletteColors: clean });
+    }
+  },
+
+  setZoomAndPan: (zoom, panX, panY) =>
+    set({
+      zoom: Math.max(0.25, Math.min(64, zoom)),
+      panX,
+      panY,
+    }),
+
+  requestViewportFit: () =>
+    set((s) => ({ viewportFitNonce: s.viewportFitNonce + 1 })),
+
+  toggleGrid: () => set((s) => ({ showGrid: !s.showGrid })),
+
+  toggleOnionSkin: () => set((s) => ({ onionSkin: !s.onionSkin })),
+
+  setPlaying: (playing) => set({ isPlaying: playing }),
+
+  togglePlaying: () => set((s) => ({ isPlaying: !s.isPlaying })),
+
+  setFps: (fps) =>
+    set({ fps: Math.max(1, Math.min(24, Math.round(fps))) }),
+
+  setActiveTagLoopId: (tagId) => set({ activeTagLoopId: tagId }),
+
+  setHoverPixel: (pixel) => set({ hoverPixel: pixel }),
+
+  setStrokePreview: (preview) => set({ strokePreview: preview }),
+
+  showToast: (message) => {
+    if (toastTimer) clearTimeout(toastTimer);
+    set({ toastMessage: message });
+    toastTimer = setTimeout(() => {
+      set({ toastMessage: null });
+    }, 2200);
+  },
+
+  setShowStartupModal: (open) => set({ showStartupModal: open }),
+  setShowResizeModal: (open) => set({ showResizeModal: open }),
+  setShowPaletteManager: (open) => set({ showPaletteManager: open }),
+  setShowExportModal: (open) => set({ showExportModal: open }),
+  setShowSandboxModal: (open) => set({ showSandboxModal: open }),
+  setEngineExportConfig: (patch) =>
+    set((s) => ({
+      engineExportConfig: { ...s.engineExportConfig, ...patch },
+    })),
+}));
+
+// Expose clean programmatic API for future AI / MCP integrations
+if (typeof window !== 'undefined') {
+  (window as unknown as Record<string, unknown>).__PIXEL_STUDIO_API__ = {
+    getProject: () => useEditorStore.getState().project,
+    executeCommands: (commands: CanvasCommand[]) =>
+      useEditorStore.getState().executeCommands(commands),
+    undo: () => useEditorStore.getState().undo(),
+    redo: () => useEditorStore.getState().redo(),
+  };
+}

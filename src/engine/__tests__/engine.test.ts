@@ -1,0 +1,609 @@
+import { GIFEncoder } from 'gifenc';
+import JSZip from 'jszip';
+import { describe, expect, it } from 'vitest';
+import { applyCommands, createProject } from '../commandDispatcher';
+import { computeSpritesheetLayout, getEnabledFrameIndices } from '../exporters';
+import { buildGeminiGeneratePayload, parseGeminiCommandsResponse } from '../geminiClient';
+import { DEFAULT_AI_SETTINGS, GEMINI_MODEL_PRESETS, resolveEffectiveModel } from '../../types/ai';
+import { bresenhamLine, computeFloodFillIndices, hexToHsl, hslToHex, rectanglePixels } from '../pixelMath';
+import {
+  getEnabledFramesInRange,
+  resolvePlatformerAnimation,
+  resolveTopDownAnimation,
+  stepPlatformerEntity,
+  stepTopDownEntity,
+  type SandboxEntity,
+} from '../sandboxController';
+import {
+  PALETTE_PRESETS,
+  parsePaletteFile,
+  serializeGplPalette,
+  serializeHexPalette,
+} from '../../data/palettes';
+import { useEditorStore } from '../../store/useEditorStore';
+
+describe('pixelMath algorithms', () => {
+  it('computes continuous Bresenham lines across steep and shallow diagonals', () => {
+    const pts = bresenhamLine(0, 0, 4, 2);
+    expect(pts).toEqual([
+      { x: 0, y: 0 },
+      { x: 1, y: 0 },
+      { x: 2, y: 1 },
+      { x: 3, y: 1 },
+      { x: 4, y: 2 },
+    ]);
+
+    const steep = bresenhamLine(2, 5, 0, 0);
+    expect(steep.length).toBe(6);
+    expect(steep[0]).toEqual({ x: 2, y: 5 });
+    expect(steep[steep.length - 1]).toEqual({ x: 0, y: 0 });
+  });
+
+  it('computes outline and filled rectangle coordinates', () => {
+    const outline = rectanglePixels(1, 1, 3, 3, false);
+    expect(outline.length).toBe(8);
+    expect(outline).not.toContainEqual({ x: 2, y: 2 });
+
+    const filled = rectanglePixels(1, 1, 3, 3, true);
+    expect(filled.length).toBe(9);
+    expect(filled).toContainEqual({ x: 2, y: 2 });
+  });
+
+  it('performs contiguous 4-way flood fill without leaking diagonally', () => {
+    // 4x4 grid with diagonal barrier separating (0,0) from (3,3)
+    const pixels = new Array<string | null>(16).fill(null);
+    pixels[0 * 4 + 2] = '#ffffff';
+    pixels[1 * 4 + 1] = '#ffffff';
+    pixels[2 * 4 + 0] = '#ffffff';
+
+    const filled = computeFloodFillIndices(pixels, 4, 4, 0, 0, '#ff0000');
+    // Top-left triangle: (0,0), (1,0), (0,1) => 3 pixels
+    expect(filled.sort((a, b) => a - b)).toEqual([0, 1, 4]);
+  });
+
+  it('round-trips hex <-> hsl cleanly', () => {
+    const hsl = hexToHsl('#e43b44');
+    const back = hslToHex(hsl.h, hsl.s, hsl.l);
+    expect(back).toMatch(/^#[0-9a-f]{6}$/);
+  });
+});
+
+describe('commandDispatcher', () => {
+  it('executes DRAW_PIXELS, FILL_AREA, layer, and frame commands cleanly', () => {
+    let project = createProject(8, 8, 'Test');
+    const baseLayerId = project.layers[0].id;
+
+    // Draw rectangle border with DRAW_PIXELS
+    const border = rectanglePixels(1, 1, 5, 5, false).map((p) => ({
+      ...p,
+      color: '#ff004d',
+    }));
+
+    const drawRes = applyCommands(project, [
+      { type: 'DRAW_PIXELS', layerId: baseLayerId, frameIndex: 0, pixels: border },
+    ]);
+    expect(drawRes.changed).toBe(true);
+    project = drawRes.project;
+
+    // Flood fill inside the box
+    const fillRes = applyCommands(project, [
+      { type: 'FILL_AREA', layerId: baseLayerId, frameIndex: 0, x: 3, y: 3, color: '#29adff' },
+    ]);
+    expect(fillRes.changed).toBe(true);
+    project = fillRes.project;
+
+    // 3x3 interior filled = 9 pixels
+    const insideColor = project.layers[0].frames[0].cel.pixels[3 * 8 + 3];
+    expect(insideColor).toBe('#29adff');
+    expect(project.layers[0].frames[0].cel.pixels[0]).toBeNull();
+
+    // Respects locked layer
+    const lockRes = applyCommands(project, [
+      { type: 'UPDATE_LAYER', layerId: baseLayerId, patch: { locked: true } },
+      {
+        type: 'DRAW_PIXELS',
+        layerId: baseLayerId,
+        frameIndex: 0,
+        pixels: [{ x: 0, y: 0, color: '#ffffff' }],
+      },
+    ]);
+    project = lockRes.project;
+    expect(project.layers[0].frames[0].cel.pixels[0]).toBeNull();
+
+    // Add & Duplicate frames across all layers
+    const layerRes = applyCommands(project, [
+      { type: 'CREATE_LAYER', layerId: 'layer_2', name: 'FX' },
+      { type: 'DUPLICATE_FRAME', frameIndex: 0 },
+      { type: 'ADD_FRAME', afterIndex: 1 },
+    ]);
+    expect(layerRes.changed).toBe(true);
+    project = layerRes.project;
+    expect(project.layers.length).toBe(2);
+    expect(project.frames.length).toBe(3);
+    expect(project.layers[1].frames.length).toBe(3);
+    // Duplicated frame 1 preserves baseLayer pixel at (3,3)
+    expect(project.layers[0].frames[1].cel.pixels[3 * 8 + 3]).toBe('#29adff');
+    // Added empty frame 2 is null at (3,3)
+    expect(project.layers[0].frames[2].cel.pixels[3 * 8 + 3]).toBeNull();
+
+    // Reorder layer and delete frame
+    const modRes = applyCommands(project, [
+      { type: 'REORDER_LAYER', layerId: 'layer_2', toIndex: 0 },
+      { type: 'DELETE_FRAME', frameIndex: 2 },
+    ]);
+    project = modRes.project;
+    expect(project.layers[0].id).toBe('layer_2');
+    expect(project.frames.length).toBe(2);
+  });
+});
+
+describe('useEditorStore history stack', () => {
+  it('supports undo and redo across executeCommands', () => {
+    const store = useEditorStore.getState();
+    store.createNewProject(16, 16, 'UndoTest');
+    const layerId = useEditorStore.getState().activeLayerId;
+
+    const ok = useEditorStore.getState().executeCommands([
+      {
+        type: 'DRAW_PIXELS',
+        layerId,
+        frameIndex: 0,
+        pixels: [{ x: 2, y: 2, color: '#00e436' }],
+      },
+    ]);
+    expect(ok).toBe(true);
+    expect(useEditorStore.getState().project.layers[0].frames[0].cel.pixels[2 * 16 + 2]).toBe('#00e436');
+
+    useEditorStore.getState().undo();
+    expect(useEditorStore.getState().project.layers[0].frames[0].cel.pixels[2 * 16 + 2]).toBeNull();
+
+    useEditorStore.getState().redo();
+    expect(useEditorStore.getState().project.layers[0].frames[0].cel.pixels[2 * 16 + 2]).toBe('#00e436');
+
+    // No-op draw should not add duplicate history
+    const noop = useEditorStore.getState().executeCommands([
+      {
+        type: 'DRAW_PIXELS',
+        layerId,
+        frameIndex: 0,
+        pixels: [{ x: 2, y: 2, color: '#00e436' }],
+      },
+    ]);
+    expect(noop).toBe(false);
+  });
+
+  it('coalesces continuous opacity updates into one undo step and guards last layer/frame deletion', () => {
+    useEditorStore.getState().createNewProject(16, 16, 'CoalesceTest');
+    const layerId = useEditorStore.getState().activeLayerId;
+
+    // Cannot delete the only layer or frame
+    expect(useEditorStore.getState().executeCommands([{ type: 'DELETE_LAYER', layerId }])).toBe(false);
+    expect(useEditorStore.getState().executeCommands([{ type: 'DELETE_FRAME', frameIndex: 0 }])).toBe(false);
+
+    // Drag opacity slider in multiple increments with same coalesceKey
+    useEditorStore.getState().executeCommands(
+      [{ type: 'UPDATE_LAYER', layerId, patch: { opacity: 0.7 } }],
+      { coalesceKey: 'opacity:drag1' }
+    );
+    useEditorStore.getState().executeCommands(
+      [{ type: 'UPDATE_LAYER', layerId, patch: { opacity: 0.4 } }],
+      { coalesceKey: 'opacity:drag1' }
+    );
+
+    expect(useEditorStore.getState().project.layers[0].opacity).toBe(0.4);
+    expect(useEditorStore.getState().past.length).toBe(1);
+
+    useEditorStore.getState().undo();
+    expect(useEditorStore.getState().project.layers[0].opacity).toBe(1);
+  });
+
+  it('encodes valid GIF89a header bytes via gifenc', () => {
+    const gif = GIFEncoder();
+    const palette: Array<[number, number, number]> = [
+      [0, 0, 0],
+      [255, 0, 77],
+    ];
+    const pixels = new Uint8Array([0, 1, 1, 0]);
+    gif.writeFrame(pixels, 2, 2, {
+      palette,
+      delay: 120,
+      repeat: 0,
+      transparent: true,
+      transparentIndex: 0,
+    });
+    gif.finish();
+    const out = gif.bytes();
+    const header = String.fromCharCode(out[0], out[1], out[2], out[3], out[4], out[5]);
+    expect(header).toBe('GIF89a');
+    expect(out[out.length - 1]).toBe(0x3b); // GIF trailer
+  });
+});
+
+describe('frameTags & timeline synchronization', () => {
+  it('creates, updates, deletes, and shifts frame tags when frames are inserted or removed', () => {
+    let project = createProject(16, 16, 'TagSync');
+    project = applyCommands(project, [
+      { type: 'ADD_FRAME', afterIndex: 0 },
+      { type: 'ADD_FRAME', afterIndex: 1 },
+      { type: 'ADD_FRAME', afterIndex: 2 },
+      { type: 'CREATE_FRAME_TAG', tagId: 't_idle', name: 'idle', from: 0, to: 1, color: '#20c997' },
+      { type: 'CREATE_FRAME_TAG', tagId: 't_walk', name: 'walk', from: 2, to: 3, color: '#5c7cfa' },
+    ]).project;
+
+    expect(project.frameTags).toHaveLength(2);
+    expect(project.frameTags[1]).toMatchObject({ name: 'walk', from: 2, to: 3 });
+
+    // Insert frame inside idle (at frameIndex 0 -> afterIndex 0 inserts at 1)
+    project = applyCommands(project, [{ type: 'ADD_FRAME', afterIndex: 0 }]).project;
+    expect(project.frameTags[0]).toMatchObject({ name: 'idle', from: 0, to: 2 });
+    expect(project.frameTags[1]).toMatchObject({ name: 'walk', from: 3, to: 4 });
+
+    // Delete frame 1 (inside idle)
+    project = applyCommands(project, [{ type: 'DELETE_FRAME', frameIndex: 1 }]).project;
+    expect(project.frameTags[0]).toMatchObject({ name: 'idle', from: 0, to: 1 });
+    expect(project.frameTags[1]).toMatchObject({ name: 'walk', from: 2, to: 3 });
+
+    // Update & Delete tag
+    project = applyCommands(project, [
+      { type: 'UPDATE_FRAME_TAG', tagId: 't_walk', patch: { name: 'run', color: '#ff6b6b' } },
+      { type: 'DELETE_FRAME_TAG', tagId: 't_idle' },
+    ]).project;
+    expect(project.frameTags).toHaveLength(1);
+    expect(project.frameTags[0]).toMatchObject({ name: 'run', color: '#ff6b6b' });
+  });
+});
+
+describe('sandboxController physics & tag resolution', () => {
+  const tags = [
+    { id: '1', name: 'idle', from: 0, to: 1, color: '#20c997' },
+    { id: '2', name: 'walk', from: 2, to: 5, color: '#5c7cfa' },
+    { id: '3', name: 'jump', from: 6, to: 6, color: '#fcc419' },
+    { id: '4', name: 'walk_up', from: 7, to: 8, color: '#cc5de8' },
+    { id: '5', name: 'idle_side', from: 9, to: 9, color: '#3bc9db' },
+  ];
+
+  it('resolves platformer animations and ground/platform collision', () => {
+    const start: SandboxEntity = {
+      x: 100,
+      y: 250,
+      vx: 0,
+      vy: 0,
+      onGround: false,
+      facingX: 1,
+      facingDir: 'right',
+    };
+    const config = {
+      moveSpeed: 180,
+      jumpForce: 480,
+      gravity: 1100,
+      stageWidth: 640,
+      stageHeight: 384,
+      spriteWidth: 32,
+      spriteHeight: 32,
+    };
+
+    // Simulate falling until grounded at floor y=336 (entity.y = 304)
+    let ent = start;
+    for (let i = 0; i < 40; i++) {
+      ent = stepPlatformerEntity(
+        ent,
+        { left: false, right: false, up: false, down: false, jump: false },
+        1 / 60,
+        config
+      );
+    }
+    expect(ent.onGround).toBe(true);
+    expect(ent.y).toBe(304);
+    expect(resolvePlatformerAnimation(tags, 10, ent).tagName).toBe('idle');
+
+    // Move left -> walk + horizontal flip
+    ent = stepPlatformerEntity(
+      ent,
+      { left: true, right: false, up: false, down: false, jump: false },
+      1 / 60,
+      config
+    );
+    const walkAnim = resolvePlatformerAnimation(tags, 10, ent);
+    expect(walkAnim.tagName).toBe('walk');
+    expect(walkAnim.flipX).toBe(true);
+
+    // Jump -> jump tag
+    ent = stepPlatformerEntity(
+      ent,
+      { left: false, right: false, up: false, down: false, jump: true },
+      1 / 60,
+      config
+    );
+    expect(ent.onGround).toBe(false);
+    expect(resolvePlatformerAnimation(tags, 10, ent).tagName).toBe('jump');
+  });
+
+  it('normalizes 8-directional top-down speed and resolves directional fallback tags', () => {
+    const start: SandboxEntity = {
+      x: 200,
+      y: 200,
+      vx: 0,
+      vy: 0,
+      onGround: true,
+      facingX: 1,
+      facingDir: 'down',
+    };
+    const config = {
+      moveSpeed: 200,
+      jumpForce: 480,
+      gravity: 1100,
+      stageWidth: 640,
+      stageHeight: 384,
+      spriteWidth: 32,
+      spriteHeight: 32,
+    };
+
+    // Diagonal W+D should normalize velocity magnitude to 200
+    const diag = stepTopDownEntity(
+      start,
+      { left: false, right: true, up: true, down: false, jump: false },
+      1 / 60,
+      config
+    );
+    expect(Math.hypot(diag.entity.vx, diag.entity.vy)).toBeCloseTo(200, 4);
+
+    // Pure up uses walk_up; pure left falls back from walk_side to walk + flipX
+    expect(resolveTopDownAnimation(tags, 10, true, 'up').tagName).toBe('walk_up');
+    const leftWalk = resolveTopDownAnimation(tags, 10, true, 'left');
+    expect(leftWalk.tagName).toBe('walk');
+    expect(leftWalk.flipX).toBe(true);
+    const leftIdle = resolveTopDownAnimation(tags, 10, false, 'left');
+    expect(leftIdle.tagName).toBe('idle_side');
+    expect(leftIdle.flipX).toBe(true);
+  });
+});
+
+describe('game engine export layout & zip metadata', () => {
+  it('generates flat array-based spritesheet.json schema with padding and grid wrapping', async () => {
+    let project = createProject(32, 32, 'Hero');
+    project = applyCommands(project, [
+      { type: 'ADD_FRAME', afterIndex: 0 },
+      { type: 'ADD_FRAME', afterIndex: 1 },
+      { type: 'ADD_FRAME', afterIndex: 2 },
+      { type: 'ADD_FRAME', afterIndex: 3 },
+      { type: 'ADD_FRAME', afterIndex: 4 },
+      { type: 'CREATE_FRAME_TAG', name: 'idle', from: 0, to: 1, color: '#20c997' },
+      { type: 'CREATE_FRAME_TAG', name: 'walk', from: 2, to: 5, color: '#5c7cfa' },
+    ]).project;
+
+    const layout = computeSpritesheetLayout(project, 10, {
+      scale: 1,
+      columns: 4,
+      padding: 1,
+    });
+
+    expect(layout.sheetWidth).toBe(1 + 4 * 33); // 133px
+    expect(layout.sheetHeight).toBe(1 + 2 * 33); // 67px
+    expect(layout.metadata.meta).toEqual({
+      image: 'spritesheet.png',
+      tileWidth: 32,
+      tileHeight: 32,
+      columns: 4,
+      totalFrames: 6,
+      padding: 1,
+    });
+    expect(layout.metadata.frames[0]).toEqual({
+      index: 0,
+      x: 1,
+      y: 1,
+      w: 32,
+      h: 32,
+      durationMs: 100,
+    });
+    expect(layout.metadata.frames[4]).toEqual({
+      index: 4,
+      x: 1,
+      y: 34,
+      w: 32,
+      h: 32,
+      durationMs: 100,
+    });
+    expect(layout.metadata.tags).toEqual([
+      { name: 'idle', from: 0, to: 1 },
+      { name: 'walk', from: 2, to: 5 },
+    ]);
+
+    const zip = new JSZip();
+    zip.file('spritesheet.json', JSON.stringify(layout.metadata));
+    const buf = await zip.generateAsync({ type: 'uint8array' });
+    expect(buf[0]).toBe(0x50); // 'P'
+    expect(buf[1]).toBe(0x4b); // 'K' (ZIP magic header)
+  });
+});
+
+describe('AI copilot commands & Gemini parser', () => {
+  it('draws 2D matrix while keeping "." transparent and updates palette via SET_PALETTE', () => {
+    let project = createProject(6, 6, 'MatrixSprite');
+    const layerId = project.layers[0].id;
+
+    // Seed background pixel at (0,0)
+    project = applyCommands(project, [
+      {
+        type: 'DRAW_PIXELS',
+        layerId,
+        frameIndex: 0,
+        pixels: [{ x: 0, y: 0, color: '#112233' }],
+      },
+    ]).project;
+
+    // Apply DRAW_MATRIX at offset (0,0) where '.' preserves existing (0,0)
+    project = applyCommands(project, [
+      {
+        type: 'DRAW_MATRIX',
+        layerId,
+        frameIndex: 0,
+        offsetX: 0,
+        offsetY: 0,
+        colorMap: { o: '#181425', r: '#e43b44' },
+        rows: ['.oo.', 'orro', '.oo.'],
+      },
+      {
+        type: 'SET_PALETTE',
+        mode: 'append',
+        colors: ['#123456', '#abcdef'],
+      },
+    ]).project;
+
+    const px = project.layers[0].frames[0].cel.pixels;
+    expect(px[0]).toBe('#112233'); // '.' preserved underlying pixel
+    expect(px[1]).toBe('#181425');
+    expect(px[1 * 6 + 1]).toBe('#e43b44');
+    expect(project.palette).toContain('#123456');
+    expect(project.palette).toContain('#abcdef');
+  });
+
+  it('parses structured Gemini JSON output including markdown code fences', () => {
+    const parsed = parseGeminiCommandsResponse(
+      '```json\n{"summary":"Tiny heart","commands":[{"type":"DRAW_MATRIX","layerId":"l1","frameIndex":0,"offsetX":1,"offsetY":1,"colorMap":{"r":"#ff004d"},"rows":[".r.","rrr"]}]}\n```'
+    );
+    expect(parsed.summary).toBe('Tiny heart');
+    expect(parsed.commands).toHaveLength(1);
+    expect(parsed.commands[0].type).toBe('DRAW_MATRIX');
+  });
+
+  it('uses December 2026 presets, supports custom model ID override, and builds Gemini 4 thinkingLevel payload without thinkingBudget', () => {
+    expect(DEFAULT_AI_SETTINGS.modelPreset).toBe('gemini-4-hydrogen');
+    expect(DEFAULT_AI_SETTINGS.thinkingLevel).toBe('low');
+    expect(GEMINI_MODEL_PRESETS.map((p) => p.id)).toEqual([
+      'gemini-4-hydrogen',
+      'gemini-3.8-flash',
+      'gemini-3.5-flash-lite',
+      'gemini-4-neon',
+      'gemini-4-carbon',
+    ]);
+
+    expect(resolveEffectiveModel(DEFAULT_AI_SETTINGS)).toBe('gemini-4-hydrogen');
+    expect(
+      resolveEffectiveModel({
+        ...DEFAULT_AI_SETTINGS,
+        customModelId: '  gemini-3.6-flash  ',
+      })
+    ).toBe('gemini-3.6-flash');
+
+    const payload = buildGeminiGeneratePayload({
+      userPrompt: 'Draw slime',
+      attachImage: false,
+      thinkingLevel: 'medium',
+      snapshot: {
+        projectName: 'Slime',
+        width: 16,
+        height: 16,
+        activeLayerId: 'l1',
+        activeFrameIndex: 0,
+        totalFrames: 1,
+        fps: 8,
+        layers: [{ id: 'l1', name: 'Layer 1', visible: true, locked: false, opacity: 1 }],
+        frameTags: [],
+        palette: ['#00e436'],
+        imageDataUrl: '',
+      },
+    });
+
+    expect(payload.generationConfig.responseMimeType).toBe('application/json');
+    expect(payload.generationConfig.thinkingConfig).toEqual({ thinkingLevel: 'medium' });
+    expect('thinkingBudget' in payload.generationConfig.thinkingConfig).toBe(false);
+    expect(JSON.stringify(payload)).not.toContain('thinkingBudget');
+  });
+});
+
+describe('rectangular canvas, resize, palettes & frame mute upgrades', () => {
+  it('creates rectangular projects up to 320x240 and resizes preserving pixels', () => {
+    let project = createProject(16, 32, 'TallHero');
+    expect(project.width).toBe(16);
+    expect(project.height).toBe(32);
+
+    const layerId = project.layers[0].id;
+    project = applyCommands(project, [
+      {
+        type: 'DRAW_PIXELS',
+        layerId,
+        frameIndex: 0,
+        pixels: [{ x: 15, y: 31, color: '#ff004d' }],
+      },
+    ]).project;
+    expect(project.layers[0].frames[0].cel.pixels[31 * 16 + 15]).toBe('#ff004d');
+
+    // Resize to 320x180 anchored top-left
+    project = applyCommands(project, [
+      { type: 'RESIZE_CANVAS', width: 320, height: 180, anchor: 'top-left' },
+    ]).project;
+    expect(project.width).toBe(320);
+    expect(project.height).toBe(180);
+    expect(project.layers[0].frames[0].cel.pixels[31 * 320 + 15]).toBe('#ff004d');
+  });
+
+  it('includes all 9 built-in palettes with exact counts and round-trips .hex / .gpl files', () => {
+    const counts = Object.fromEntries(
+      PALETTE_PRESETS.map((p) => [p.name, p.colors.length])
+    );
+    expect(counts).toEqual({
+      'Endesga 32': 32,
+      'Endesga 64': 64,
+      'Resurrect 64': 64,
+      'PICO-8 (16)': 16,
+      'Sweetie 16': 16,
+      'Apollo (44)': 44,
+      'Zughy 32': 32,
+      'Game Boy (4)': 4,
+      'NES (54)': 54,
+    });
+
+    const sample = ['#0f380f', '#306230', '#8bac0f', '#9bbc0f'];
+    const hexParsed = parsePaletteFile('gb.hex', serializeHexPalette(sample));
+    expect(hexParsed.colors).toEqual(sample);
+
+    const gplText = serializeGplPalette('GB Custom', sample);
+    const gplParsed = parsePaletteFile('gb.gpl', gplText);
+    expect(gplParsed.name).toBe('GB Custom');
+    expect(gplParsed.colors).toEqual(sample);
+  });
+
+  it('supports custom palette create, duplicate, rename, update, and delete', () => {
+    const store = useEditorStore.getState();
+    store.createNewProject(16, 16, 'PaletteTest');
+    const id = store.duplicatePaletteToCustom('game-boy-4', 'My GB');
+    expect(id).toBeTruthy();
+    if (!id) return;
+
+    useEditorStore.getState().renameCustomPalette(id, 'Renamed GB');
+    useEditorStore.getState().updateCustomPaletteColors(id, ['#111111', '#eeeeee']);
+    expect(useEditorStore.getState().paletteColors).toEqual(['#111111', '#eeeeee']);
+    expect(useEditorStore.getState().project.palette).toEqual(['#111111', '#eeeeee']);
+
+    useEditorStore.getState().deleteCustomPalette(id);
+    expect(
+      useEditorStore.getState().customPalettes.some((p) => p.id === id)
+    ).toBe(false);
+  });
+
+  it('skips muted frames in playback and remaps exported tags cleanly', () => {
+    let project = createProject(16, 16, 'MuteTest');
+    project = applyCommands(project, [
+      { type: 'ADD_FRAME', afterIndex: 0 },
+      { type: 'ADD_FRAME', afterIndex: 1 },
+      { type: 'ADD_FRAME', afterIndex: 2 },
+      { type: 'CREATE_FRAME_TAG', name: 'idle', from: 0, to: 1, color: '#20c997' },
+      { type: 'CREATE_FRAME_TAG', name: 'walk', from: 2, to: 3, color: '#5c7cfa' },
+      { type: 'UPDATE_FRAME', frameIndex: 1, patch: { enabled: false } },
+    ]).project;
+
+    expect(getEnabledFrameIndices(project)).toEqual([0, 2, 3]);
+    expect(getEnabledFramesInRange(project.frames, 0, 3)).toEqual([0, 2, 3]);
+
+    const layout = computeSpritesheetLayout(project, 10, {
+      scale: 1,
+      columns: 0,
+      padding: 1,
+    });
+    expect(layout.metadata.meta.totalFrames).toBe(3);
+    expect(layout.metadata.tags).toEqual([
+      { name: 'idle', from: 0, to: 0 },
+      { name: 'walk', from: 1, to: 2 },
+    ]);
+  });
+});

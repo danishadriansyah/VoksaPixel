@@ -1,0 +1,33 @@
+# Dependencies & lockfiles (generate ulang lewat `npm install`)
+node_modules/
+package-lock.json
+
+# Build outputs & caches (generate ulang lewat `npm run build`)
+dist/
+*.tsbuildinfo
+.vite/
+coverage/
+
+# Local AI agent skill references
+skills/
+
+# Environment & local secrets
+.env
+.env.*
+!.env.example
+
+# Logs & debug files
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+*.log
+
+# OS & editor artifacts
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*.swo
+.idea/
+.vscode/*
+!.vscode/extensions.json

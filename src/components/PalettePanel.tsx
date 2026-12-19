@@ -140,11 +140,11 @@ export const PalettePanel: React.FC = () => {
         </div>
 
         <div className="grid grid-cols-8 gap-1">
-          {paletteColors.map((color) => {
+          {paletteColors.map((color, idx) => {
             const isPrimary = color === activeColor;
             const isSecondary = color === secondaryColor;
             return (
-              <div key={color} className="relative group">
+              <div key={`${color}-${idx}`} className="relative group">
                 <button
                   type="button"
                   onClick={() => setActiveColor(color)}

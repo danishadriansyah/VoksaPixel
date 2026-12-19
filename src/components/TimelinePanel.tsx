@@ -177,6 +177,22 @@ export const TimelinePanel: React.FC = () => {
     return () => window.removeEventListener('pointerup', onPointerUp);
   }, []);
 
+  // Capture Escape and isolate global editor shortcuts while Animation Tag modal is open
+  useEffect(() => {
+    if (!tagDialog) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        setTagDialog(null);
+        return;
+      }
+      e.stopPropagation();
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, [tagDialog]);
+
   const stepFrame = (delta: number) => {
     const minF = activeLoopTag ? activeLoopTag.from : 0;
     const maxF = activeLoopTag ? activeLoopTag.to : frameCount - 1;
@@ -428,83 +444,91 @@ export const TimelinePanel: React.FC = () => {
               <th className="sticky left-0 z-20 w-36 min-w-36 bg-[#191b23] border-b border-r border-[#292c38] px-2.5 py-1 text-left text-[10px] font-semibold uppercase tracking-wider text-[#9ca3bc]">
                 Tags
               </th>
-              <th
-                colSpan={frameCount}
-                className="relative border-b border-r border-[#272a36] bg-[#15171e] p-0 text-left align-top"
-                style={{ height: tagTrackHeight }}
-              >
-                <div
-                  className="relative"
-                  style={{
-                    width: frameCount * FRAME_COL_PX,
-                    height: tagTrackHeight,
-                  }}
+              {project.frameTags.length === 0 ? (
+                <th
+                  colSpan={frameCount + 1}
+                  className="border-b border-[#272a36] bg-[#15171e] px-2.5 py-0 text-left align-middle whitespace-nowrap"
+                  style={{ height: tagTrackHeight }}
                 >
-                  {project.frameTags.length === 0 ? (
-                    <div className="h-full flex items-center px-2.5 text-[10px] text-[#848aa6]">
-                      Drag or Shift+Click frame numbers, then click + Tag
-                    </div>
-                  ) : (
-                    laneTags.map(({ tag, lane }) => {
-                      const isLooping = activeTagLoopId === tag.id;
-                      const left = tag.from * FRAME_COL_PX + 2;
-                      const width = Math.max(28, (tag.to - tag.from + 1) * FRAME_COL_PX - 4);
-                      const top = lane * 20 + 3;
+                  <span className="text-[10px] font-normal text-[#848aa6]">
+                    Drag or Shift+Click frame numbers, then click + Tag
+                  </span>
+                </th>
+              ) : (
+                <>
+                  <th
+                    colSpan={frameCount}
+                    className="relative border-b border-r border-[#272a36] bg-[#15171e] p-0 text-left align-top"
+                    style={{ height: tagTrackHeight }}
+                  >
+                    <div
+                      className="relative"
+                      style={{
+                        width: frameCount * FRAME_COL_PX,
+                        height: tagTrackHeight,
+                      }}
+                    >
+                      {laneTags.map(({ tag, lane }) => {
+                        const isLooping = activeTagLoopId === tag.id;
+                        const left = tag.from * FRAME_COL_PX + 2;
+                        const width = Math.max(28, (tag.to - tag.from + 1) * FRAME_COL_PX - 4);
+                        const top = lane * 20 + 3;
 
-                      return (
-                        <div
-                          key={tag.id}
-                          style={{
-                            left,
-                            top,
-                            width,
-                            height: 17,
-                            backgroundColor: isLooping ? `${tag.color}55` : `${tag.color}30`,
-                            borderColor: isLooping ? '#ffffff' : tag.color,
-                          }}
-                          className={`group absolute rounded-sm border flex items-center justify-between gap-0.5 select-none transition-colors ${
-                            isLooping ? 'ring-1 ring-white/40 z-10' : 'hover:brightness-125'
-                          }`}
-                        >
-                          <button
-                            type="button"
-                            onClick={() => {
-                              if (isLooping) {
-                                setActiveTagLoopId(null);
-                              } else {
-                                setActiveTagLoopId(tag.id);
-                                if (activeFrameIndex < tag.from || activeFrameIndex > tag.to) {
-                                  setActiveFrameIndex(tag.from);
-                                }
-                              }
+                        return (
+                          <div
+                            key={tag.id}
+                            style={{
+                              left,
+                              top,
+                              width,
+                              height: 17,
+                              backgroundColor: isLooping ? `${tag.color}55` : `${tag.color}30`,
+                              borderColor: isLooping ? '#ffffff' : tag.color,
                             }}
-                            onDoubleClick={() => openEditTagDialog(tag)}
-                            title={`${tag.name} (${tag.from + 1}–${tag.to + 1}) · Click to loop, double-click to edit`}
-                            className="flex-1 min-w-0 px-1.5 h-full flex items-center gap-1 text-left"
+                            className={`group absolute rounded-sm border flex items-center justify-between gap-0.5 select-none transition-colors ${
+                              isLooping ? 'ring-1 ring-white/40 z-10' : 'hover:brightness-125'
+                            }`}
                           >
-                            {isLooping && (
-                              <Repeat size={9} className="shrink-0 text-white" />
-                            )}
-                            <span className="truncate text-[10px] font-semibold text-white leading-none">
-                              {tag.name}
-                            </span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => openEditTagDialog(tag)}
-                            title={`Edit ${tag.name}`}
-                            aria-label={`Edit tag ${tag.name}`}
-                            className="hidden group-hover:flex shrink-0 rounded p-0.5 mr-0.5 text-white/90 hover:bg-black/35"
-                          >
-                            <Pencil size={9} />
-                          </button>
-                        </div>
-                      );
-                    })
-                  )}
-                </div>
-              </th>
-              <th className="border-b border-[#272a36] bg-[#15171e] w-full" />
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (isLooping) {
+                                  setActiveTagLoopId(null);
+                                } else {
+                                  setActiveTagLoopId(tag.id);
+                                  if (activeFrameIndex < tag.from || activeFrameIndex > tag.to) {
+                                    setActiveFrameIndex(tag.from);
+                                  }
+                                }
+                              }}
+                              onDoubleClick={() => openEditTagDialog(tag)}
+                              title={`${tag.name} (${tag.from + 1}–${tag.to + 1}) · Click to loop, double-click to edit`}
+                              className="flex-1 min-w-0 px-1.5 h-full flex items-center gap-1 text-left"
+                            >
+                              {isLooping && (
+                                <Repeat size={9} className="shrink-0 text-white" />
+                              )}
+                              <span className="truncate text-[10px] font-semibold text-white leading-none">
+                                {tag.name}
+                              </span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => openEditTagDialog(tag)}
+                              title={`Edit ${tag.name}`}
+                              aria-label={`Edit tag ${tag.name}`}
+                              className="hidden group-hover:flex shrink-0 rounded p-0.5 mr-0.5 text-white/90 hover:bg-black/35"
+                            >
+                              <Pencil size={9} />
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </th>
+                  <th className="border-b border-[#272a36] bg-[#15171e] w-full" />
+                </>
+              )}
             </tr>
 
             {/* Frame Numbers + Active/Mute Toggle Row */}

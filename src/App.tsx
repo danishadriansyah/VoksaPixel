@@ -61,6 +61,10 @@ export function App() {
       mcpBridge.disconnect();
       return;
     }
+    if (!mcpWsUrl.trim()) {
+      mcpBridge.disconnect();
+      return;
+    }
     if (mcpAutoReconnect) {
       mcpBridge.connect(mcpWsUrl);
     }
@@ -228,15 +232,13 @@ export function App() {
       <header className="h-10 shrink-0 border-b border-[#292c38] bg-[#1c1e26] px-3 flex items-center justify-between gap-4">
         <div className="flex items-center gap-3 min-w-0">
           <div className="flex items-center gap-2 shrink-0">
-            <div
-              aria-hidden="true"
-              className="w-5 h-5 rounded-[2px] bg-[#c4511a] border border-[#f09a56]/50 grid grid-cols-2 grid-rows-2 p-[3px] gap-[2px]"
-            >
-              <span className="bg-[#fff4ea]" />
-              <span className="bg-[#fff4ea]/45" />
-              <span className="bg-[#fff4ea]/75" />
-              <span className="bg-transparent" />
-            </div>
+            <img
+              src="/favicon.gif"
+              alt="Pixelforge Studio"
+              width={24}
+              height={24}
+              className="w-6 h-6 pixelated-canvas rounded-[2px] shrink-0"
+            />
             <span className="text-xs font-bold tracking-wide text-white">
               PIXELFORGE
             </span>

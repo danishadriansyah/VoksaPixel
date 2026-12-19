@@ -622,13 +622,9 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   },
 
   updateCustomPaletteColors: (id, colors) => {
-    const clean = Array.from(
-      new Set(
-        colors
-          .map((c) => normalizeColor(c))
-          .filter((c): c is string => c !== null)
-      )
-    );
+    const clean = colors
+      .map((c) => normalizeColor(c))
+      .filter((c): c is string => c !== null);
     if (clean.length === 0) return;
 
     set((s) => {

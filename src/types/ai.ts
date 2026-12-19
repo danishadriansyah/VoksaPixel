@@ -64,6 +64,13 @@ export const GEMINI_MODEL_PRESETS = [
   { id: 'gemini-4-carbon', label: 'Gemini 4 Carbon (Deepest Reasoning - Paid Tier)' },
 ];
 
+export function getDefaultMcpWsUrl(): string {
+  if (typeof window !== 'undefined' && window.location.protocol === 'https:') {
+    return '';
+  }
+  return 'ws://localhost:8765';
+}
+
 export const DEFAULT_AI_SETTINGS: AISettings = {
   mode: 'gemini',
   apiKey: '',
@@ -71,7 +78,7 @@ export const DEFAULT_AI_SETTINGS: AISettings = {
   customModelId: '',
   thinkingLevel: 'low',
   autoAttachCanvas: true,
-  mcpWsUrl: 'ws://localhost:8765',
+  mcpWsUrl: getDefaultMcpWsUrl(),
   mcpAuthToken: '',
   mcpSessionId: 'default',
   mcpAutoReconnect: true,
@@ -172,13 +179,5 @@ export function buildMcpHttpEndpointUrl(
 }
 
 export function maskUrlSecrets(rawUrl: string): string {
-  try {
-    const parsed = new URL(rawUrl.trim());
-    if (parsed.searchParams.has('token')) {
-      parsed.searchParams.set('token', '••••');
-    }
-    return parsed.toString();
-  } catch {
-    return rawUrl.replace(/([?&]token=)[^&]+/gi, '$1••••');
-  }
+  return rawUrl.trim().replace(/([?&]token=)[^&]*/gi, '$1****');
 }

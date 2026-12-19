@@ -48,6 +48,11 @@ export const ExportModal: React.FC = () => {
     [project, fps, engineExportConfig]
   );
 
+  const enginePreviewLayout = useMemo(
+    () => computeSpritesheetLayout(project, fps, { ...engineExportConfig, scale: 1 }),
+    [project, fps, engineExportConfig]
+  );
+
   useEffect(() => {
     if (!showExportModal) return;
     const canvas = previewCanvasRef.current;
@@ -90,12 +95,12 @@ export const ExportModal: React.FC = () => {
 
   const previewBaseW =
     format === 'engine'
-      ? engineLayout.sheetWidth
+      ? enginePreviewLayout.sheetWidth
       : format === 'spritesheet'
       ? project.width * enabledFrameIndices.length
       : project.width;
   const previewBaseH =
-    format === 'engine' ? engineLayout.sheetHeight : project.height;
+    format === 'engine' ? enginePreviewLayout.sheetHeight : project.height;
   const previewScale = Math.min(340 / previewBaseW, 118 / previewBaseH);
   const previewDrawW = Math.max(1, Math.round(previewBaseW * previewScale));
   const previewDrawH = Math.max(1, Math.round(previewBaseH * previewScale));

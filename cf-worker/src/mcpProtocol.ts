@@ -88,7 +88,7 @@ export const MCP_TOOLS = [
               offsetY: { type: 'integer' },
               colorMap: {
                 type: 'object',
-                additionalProperties: { type: 'string' },
+                additionalProperties: { type: ['string', 'null'] },
               },
               rows: {
                 type: 'array',

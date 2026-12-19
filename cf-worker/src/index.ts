@@ -41,6 +41,7 @@ interface CanvasSnapshot {
 }
 
 interface PendingBridgeCall {
+  socket: WebSocket;
   resolve: (value: Record<string, unknown>) => void;
   reject: (err: Error) => void;
   timer: ReturnType<typeof setTimeout>;
@@ -389,7 +390,14 @@ export class PixelForgeBridgeDO extends DurableObject<Env> {
     timeoutMs = 15000
   ): Promise<Record<string, unknown>> {
     const sockets = this.ctx.getWebSockets();
-    const socket = sockets.at(-1);
+    let socket: WebSocket | undefined;
+    for (let i = sockets.length - 1; i >= 0; i--) {
+      const candidate = sockets[i];
+      if (candidate.readyState === undefined || candidate.readyState === WebSocket.OPEN) {
+        socket = candidate;
+        break;
+      }
+    }
     if (!socket) {
       return Promise.reject(
         new Error(
@@ -398,6 +406,7 @@ export class PixelForgeBridgeDO extends DurableObject<Env> {
       );
     }
 
+    const activeSocket = socket;
     const id = crypto.randomUUID();
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
@@ -405,10 +414,10 @@ export class PixelForgeBridgeDO extends DurableObject<Env> {
         reject(new Error('Timed out waiting for Pixelforge Studio browser response.'));
       }, timeoutMs);
 
-      this.pending.set(id, { resolve, reject, timer });
+      this.pending.set(id, { socket: activeSocket, resolve, reject, timer });
 
       try {
-        socket.send(JSON.stringify({ id, ...payload }));
+        activeSocket.send(JSON.stringify({ id, ...payload }));
       } catch (err) {
         clearTimeout(timer);
         this.pending.delete(id);
@@ -456,9 +465,8 @@ export class PixelForgeBridgeDO extends DurableObject<Env> {
       // already closed
     }
 
-    const remaining = this.ctx.getWebSockets().filter((s) => s !== ws);
-    if (remaining.length === 0) {
-      for (const [reqId, entry] of this.pending.entries()) {
+    for (const [reqId, entry] of this.pending.entries()) {
+      if (entry.socket === ws) {
         clearTimeout(entry.timer);
         entry.reject(new Error('Pixelforge Studio browser tab disconnected.'));
         this.pending.delete(reqId);

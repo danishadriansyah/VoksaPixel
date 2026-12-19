@@ -691,8 +691,11 @@ describe('rectangular canvas, resize, palettes & frame mute upgrades', () => {
       'https://pixelforge-mcp-bridge.demo.workers.dev/mcp?token=sec_12345&session=mytab'
     );
 
+    expect(maskUrlSecrets(wsUrl)).toBe(
+      'wss://pixelforge-mcp-bridge.demo.workers.dev/ws?token=****&session=mytab'
+    );
     expect(maskUrlSecrets(wsUrl)).not.toContain('sec_12345');
-    expect(maskUrlSecrets(wsUrl)).toContain('token=');
+    expect(maskUrlSecrets(wsUrl)).not.toContain('%E2%80%A2');
 
     // Local dual-port bridge remains unchanged without token
     expect(buildMcpWebSocketUrl('ws://localhost:8765', '', 'default')).toBe('ws://localhost:8765/');

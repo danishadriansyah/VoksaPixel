@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import {
   DEFAULT_AI_SETTINGS,
   GEMINI_MODEL_PRESETS,
+  getDefaultMcpWsUrl,
   type AIMode,
   type AISettings,
   type CopilotLogEntry,
@@ -38,9 +39,9 @@ function loadAISettings(): AISettings {
       autoAttachCanvas:
         typeof parsed.autoAttachCanvas === 'boolean' ? parsed.autoAttachCanvas : true,
       mcpWsUrl:
-        typeof parsed.mcpWsUrl === 'string' && parsed.mcpWsUrl
+        typeof parsed.mcpWsUrl === 'string'
           ? parsed.mcpWsUrl
-          : DEFAULT_AI_SETTINGS.mcpWsUrl,
+          : getDefaultMcpWsUrl(),
       mcpAuthToken: typeof parsed.mcpAuthToken === 'string' ? parsed.mcpAuthToken : '',
       mcpSessionId:
         typeof parsed.mcpSessionId === 'string' && parsed.mcpSessionId.trim()

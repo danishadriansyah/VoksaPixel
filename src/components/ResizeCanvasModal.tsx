@@ -19,6 +19,8 @@ const ResizeCanvasDialog: React.FC = () => {
 
   const [width, setWidth] = useState(projectWidth);
   const [height, setHeight] = useState(projectHeight);
+  const [widthText, setWidthText] = useState(String(projectWidth));
+  const [heightText, setHeightText] = useState(String(projectHeight));
   const [lockAspect, setLockAspect] = useState(false);
   const [aspectRatio, setAspectRatio] = useState(() =>
     projectHeight > 0 ? projectWidth / projectHeight : 1
@@ -28,19 +30,51 @@ const ResizeCanvasDialog: React.FC = () => {
   const clampDim = (val: number) =>
     Math.max(1, Math.min(MAX_CANVAS_SIZE, Math.round(val) || 1));
 
-  const handleWidthChange = (raw: number) => {
-    const nextW = clampDim(raw);
+  const applyWidth = (nextW: number) => {
     setWidth(nextW);
+    setWidthText(String(nextW));
     if (lockAspect && aspectRatio > 0) {
-      setHeight(clampDim(nextW / aspectRatio));
+      const nextH = clampDim(nextW / aspectRatio);
+      setHeight(nextH);
+      setHeightText(String(nextH));
     }
   };
 
-  const handleHeightChange = (raw: number) => {
-    const nextH = clampDim(raw);
+  const applyHeight = (nextH: number) => {
     setHeight(nextH);
+    setHeightText(String(nextH));
     if (lockAspect && aspectRatio > 0) {
-      setWidth(clampDim(nextH * aspectRatio));
+      const nextW = clampDim(nextH * aspectRatio);
+      setWidth(nextW);
+      setWidthText(String(nextW));
+    }
+  };
+
+  const handleWidthInput = (raw: string) => {
+    setWidthText(raw);
+    const parsed = Number(raw);
+    if (raw.trim() !== '' && Number.isFinite(parsed) && parsed >= 1) {
+      const clamped = clampDim(parsed);
+      setWidth(clamped);
+      if (lockAspect && aspectRatio > 0) {
+        const nextH = clampDim(clamped / aspectRatio);
+        setHeight(nextH);
+        setHeightText(String(nextH));
+      }
+    }
+  };
+
+  const handleHeightInput = (raw: string) => {
+    setHeightText(raw);
+    const parsed = Number(raw);
+    if (raw.trim() !== '' && Number.isFinite(parsed) && parsed >= 1) {
+      const clamped = clampDim(parsed);
+      setHeight(clamped);
+      if (lockAspect && aspectRatio > 0) {
+        const nextW = clampDim(clamped * aspectRatio);
+        setWidth(nextW);
+        setWidthText(String(nextW));
+      }
     }
   };
 
@@ -100,6 +134,8 @@ const ResizeCanvasDialog: React.FC = () => {
                         onClick={() => {
                           setWidth(preset.width);
                           setHeight(preset.height);
+                          setWidthText(String(preset.width));
+                          setHeightText(String(preset.height));
                           setAspectRatio(preset.width / preset.height);
                         }}
                         className={`rounded border px-2 py-1 text-[11px] font-mono transition-colors ${
@@ -127,8 +163,9 @@ const ResizeCanvasDialog: React.FC = () => {
                 type="number"
                 min={1}
                 max={MAX_CANVAS_SIZE}
-                value={width}
-                onChange={(e) => handleWidthChange(Number(e.target.value))}
+                value={widthText}
+                onChange={(e) => handleWidthInput(e.target.value)}
+                onBlur={() => applyWidth(clampDim(Number(widthText)))}
                 className="rounded border border-[#34394d] bg-[#11131a] px-3 py-1.5 text-sm font-mono text-white focus:border-[#c4511a] focus:outline-none"
               />
             </div>
@@ -161,8 +198,9 @@ const ResizeCanvasDialog: React.FC = () => {
                 type="number"
                 min={1}
                 max={MAX_CANVAS_SIZE}
-                value={height}
-                onChange={(e) => handleHeightChange(Number(e.target.value))}
+                value={heightText}
+                onChange={(e) => handleHeightInput(e.target.value)}
+                onBlur={() => applyHeight(clampDim(Number(heightText)))}
                 className="rounded border border-[#34394d] bg-[#11131a] px-3 py-1.5 text-sm font-mono text-white focus:border-[#c4511a] focus:outline-none"
               />
             </div>

@@ -91,13 +91,15 @@ export const CharacterSandboxModal: React.FC = () => {
 
   useEffect(() => {
     if (!showSandboxModal) return;
-    const hasAttack = findTagByName(project.frameTags, 'attack');
-    if (hasAttack) {
-      setActionTagName(hasAttack.name);
-    } else if (project.frameTags.length > 0 && !findTagByName(project.frameTags, actionTagName)) {
-      setActionTagName('attack');
-    }
-  }, [showSandboxModal, project.frameTags, actionTagName]);
+    setActionTagName((current) => {
+      if (findTagByName(project.frameTags, current)) {
+        return current;
+      }
+      const hasAttack = findTagByName(project.frameTags, 'attack');
+      if (hasAttack) return hasAttack.name;
+      return project.frameTags[0]?.name ?? 'attack';
+    });
+  }, [showSandboxModal, project.frameTags]);
 
   // Pre-render all composite frames once when modal opens or project updates
   useEffect(() => {

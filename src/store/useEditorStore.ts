@@ -313,8 +313,45 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     const state = get();
     const result = applyCommands(state.project, commands);
 
+    let nextActiveLayerId = state.activeLayerId;
+    if (result.activeLayerIdOverride && result.project.layers.some((l) => l.id === result.activeLayerIdOverride)) {
+      nextActiveLayerId = result.activeLayerIdOverride;
+    } else if (result.createdLayerId) {
+      nextActiveLayerId = result.createdLayerId;
+    } else if (!result.project.layers.some((l) => l.id === nextActiveLayerId)) {
+      const prevIdx = state.project.layers.findIndex((l) => l.id === state.activeLayerId);
+      const fallbackIdx = Math.max(0, Math.min(result.project.layers.length - 1, prevIdx));
+      nextActiveLayerId = result.project.layers[fallbackIdx]?.id ?? result.project.layers[0].id;
+    }
+
+    let nextActiveFrameIndex = state.activeFrameIndex;
+    if (result.activeFrameIndexOverride !== undefined) {
+      nextActiveFrameIndex = Math.max(
+        0,
+        Math.min(result.project.frames.length - 1, result.activeFrameIndexOverride)
+      );
+    } else if (result.createdFrameIndex !== undefined) {
+      nextActiveFrameIndex = result.createdFrameIndex;
+    } else if (nextActiveFrameIndex >= result.project.frames.length) {
+      nextActiveFrameIndex = Math.max(0, result.project.frames.length - 1);
+    }
+
+    const nextFps = result.fpsOverride !== undefined ? result.fpsOverride : state.fps;
+    const viewOrMetaChanged =
+      nextActiveLayerId !== state.activeLayerId ||
+      nextActiveFrameIndex !== state.activeFrameIndex ||
+      nextFps !== state.fps;
+
     if (!result.changed) {
-      return false;
+      if (!viewOrMetaChanged) {
+        return false;
+      }
+      set({
+        activeLayerId: nextActiveLayerId,
+        activeFrameIndex: nextActiveFrameIndex,
+        fps: nextFps,
+      });
+      return true;
     }
 
     const coalesceKey = options?.coalesceKey ?? null;
@@ -329,22 +366,6 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       : state.past.length >= MAX_HISTORY
       ? [...state.past.slice(state.past.length - MAX_HISTORY + 1), state.project]
       : [...state.past, state.project];
-
-    let nextActiveLayerId = state.activeLayerId;
-    if (result.createdLayerId) {
-      nextActiveLayerId = result.createdLayerId;
-    } else if (!result.project.layers.some((l) => l.id === nextActiveLayerId)) {
-      const prevIdx = state.project.layers.findIndex((l) => l.id === state.activeLayerId);
-      const fallbackIdx = Math.max(0, Math.min(result.project.layers.length - 1, prevIdx));
-      nextActiveLayerId = result.project.layers[fallbackIdx]?.id ?? result.project.layers[0].id;
-    }
-
-    let nextActiveFrameIndex = state.activeFrameIndex;
-    if (result.createdFrameIndex !== undefined) {
-      nextActiveFrameIndex = result.createdFrameIndex;
-    } else if (nextActiveFrameIndex >= result.project.frames.length) {
-      nextActiveFrameIndex = Math.max(0, result.project.frames.length - 1);
-    }
 
     const nextActiveTagLoopId =
       state.activeTagLoopId &&
@@ -374,6 +395,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       activeTagLoopId: nextActiveTagLoopId,
       paletteColors: nextPalette,
       palettePresetId: nextPresetId,
+      fps: nextFps,
     });
 
     return true;

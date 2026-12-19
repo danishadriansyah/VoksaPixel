@@ -135,6 +135,83 @@ export type CanvasCommand =
       force?: boolean;
     }
   | {
+      type: 'DRAW_LINE';
+      layerId: string;
+      frameIndex: number;
+      x0: number;
+      y0: number;
+      x1: number;
+      y1: number;
+      color: PixelColor;
+      force?: boolean;
+    }
+  | {
+      type: 'DRAW_ELLIPSE';
+      layerId: string;
+      frameIndex: number;
+      x: number;
+      y: number;
+      width: number;
+      height: number;
+      color: PixelColor;
+      filled?: boolean;
+      force?: boolean;
+    }
+  | {
+      type: 'APPLY_OUTLINE';
+      layerId: string;
+      frameIndex: number;
+      color: string;
+      includeDiagonals?: boolean;
+      allFrames?: boolean;
+      force?: boolean;
+    }
+  | {
+      type: 'REPLACE_COLOR';
+      fromColor: string;
+      toColor: PixelColor;
+      layerId?: string;
+      frameIndex?: number;
+      allLayers?: boolean;
+      allFrames?: boolean;
+      force?: boolean;
+    }
+  | {
+      type: 'TRANSFORM_CEL';
+      layerId: string;
+      frameIndex: number;
+      region?: SelectionRect;
+      shiftX?: number;
+      shiftY?: number;
+      flipH?: boolean;
+      flipV?: boolean;
+      rotate?: 'cw' | 'ccw' | '180';
+      scaleWidth?: number;
+      scaleHeight?: number;
+      align?: 'left' | 'centerX' | 'right' | 'top' | 'centerY' | 'bottom' | 'centerBoth';
+      allFrames?: boolean;
+      force?: boolean;
+    }
+  | {
+      type: 'COPY_CEL';
+      fromLayerId: string;
+      fromFrameIndex: number;
+      toLayerId: string;
+      toFrameIndex: number;
+      merge?: boolean;
+      force?: boolean;
+    }
+  | {
+      type: 'UPDATE_PROJECT_META';
+      name?: string;
+      fps?: number;
+    }
+  | {
+      type: 'SET_ACTIVE_VIEW';
+      layerId?: string;
+      frameIndex?: number;
+    }
+  | {
       type: 'SET_PALETTE';
       colors: string[];
       mode?: 'replace' | 'append';

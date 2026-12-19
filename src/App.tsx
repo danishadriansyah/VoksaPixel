@@ -340,13 +340,13 @@ export function App() {
           <div className="flex items-center gap-2 shrink-0">
             <img
               src="/favicon.gif"
-              alt="Pixelforge Studio"
+              alt="Voksa Pixel"
               width={24}
               height={24}
               className="w-6 h-6 pixelated-canvas rounded-[4px] ring-1 ring-pf-border-strong shrink-0"
             />
             <span className="font-headline text-[14px] font-bold tracking-tight text-pf-text">
-              PIXELFORGE
+              VOKSA PIXEL
             </span>
           </div>
 
@@ -382,7 +382,7 @@ export function App() {
               className="flex items-center gap-1.5 rounded border border-pf-border bg-pf-well px-2.5 py-1 text-xs font-medium text-pf-text hover:border-pf-border-strong hover:bg-pf-panel transition-colors duration-100 max-w-56"
             >
               <span className="truncate">{project.name}</span>
-              <span className="font-mono text-[10px] text-pf-muted shrink-0">.pxf</span>
+              <span className="font-mono text-[10px] text-pf-muted shrink-0">.vkp</span>
             </button>
           )}
         </div>

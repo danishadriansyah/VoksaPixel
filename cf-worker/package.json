@@ -1,5 +1,5 @@
 {
-  "name": "pixelforge-mcp-worker",
+  "name": "voksa-pixel-mcp-worker",
   "version": "0.2.0",
   "private": true,
   "type": "module",

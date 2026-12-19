@@ -790,3 +790,147 @@ describe('rectangular canvas, resize, palettes & frame mute upgrades', () => {
     expect(restored[5 * 8 + 5]).toBeNull();
   });
 });
+
+describe('AI Full Automation commands (26-command engine)', () => {
+  it('supports DRAW_LINE, DRAW_ELLIPSE, and APPLY_OUTLINE cleanly', () => {
+    let project = createProject(10, 10, 'AutoShape');
+    const layerId = project.layers[0].id;
+
+    project = applyCommands(project, [
+      { type: 'DRAW_LINE', layerId, frameIndex: 0, x0: 2, y0: 2, x1: 4, y1: 2, color: '#ff004d' },
+      { type: 'APPLY_OUTLINE', layerId, frameIndex: 0, color: '#181425' },
+    ]).project;
+
+    const px = project.layers[0].frames[0].cel.pixels;
+    // Original line pixels untouched
+    expect(px[2 * 10 + 2]).toBe('#ff004d');
+    expect(px[2 * 10 + 3]).toBe('#ff004d');
+    expect(px[2 * 10 + 4]).toBe('#ff004d');
+    // 4-way outline surrounds the line
+    expect(px[1 * 10 + 2]).toBe('#181425');
+    expect(px[3 * 10 + 3]).toBe('#181425');
+    expect(px[2 * 10 + 1]).toBe('#181425');
+    expect(px[2 * 10 + 5]).toBe('#181425');
+    // Diagonal corner stays empty when includeDiagonals is false
+    expect(px[1 * 10 + 1]).toBeNull();
+
+    // DRAW_ELLIPSE filled
+    project = applyCommands(project, [
+      { type: 'CLEAR_CEL', layerId, frameIndex: 0 },
+      { type: 'DRAW_ELLIPSE', layerId, frameIndex: 0, x: 2, y: 2, width: 6, height: 6, color: '#2ce8f5', filled: true },
+    ]).project;
+    const epx = project.layers[0].frames[0].cel.pixels;
+    expect(epx[4 * 10 + 4]).toBe('#2ce8f5');
+    expect(epx[2 * 10 + 2]).toBeNull(); // corner outside ellipse
+  });
+
+  it('supports REPLACE_COLOR across multiple frames and COPY_CEL (replace + merge)', () => {
+    let project = createProject(6, 6, 'RecolorCopy');
+    const layerId = project.layers[0].id;
+
+    project = applyCommands(project, [
+      { type: 'DRAW_RECT', layerId, frameIndex: 0, x: 1, y: 1, width: 2, height: 2, color: '#e43b44' },
+      { type: 'DUPLICATE_FRAME', frameIndex: 0 },
+      { type: 'REPLACE_COLOR', fromColor: '#e43b44', toColor: '#0095e9', layerId, allFrames: true },
+    ]).project;
+
+    expect(project.layers[0].frames[0].cel.pixels[1 * 6 + 1]).toBe('#0095e9');
+    expect(project.layers[0].frames[1].cel.pixels[1 * 6 + 1]).toBe('#0095e9');
+
+    // Create second layer, draw pixel at (4,4), then COPY_CEL with merge: true onto layer 0 frame 1
+    const resLayer = applyCommands(project, [
+      { type: 'CREATE_LAYER', layerId: 'fx', name: 'FX' },
+      { type: 'DRAW_PIXELS', layerId: 'fx', frameIndex: 0, pixels: [{ x: 4, y: 4, color: '#fee761' }] },
+      { type: 'COPY_CEL', fromLayerId: 'fx', fromFrameIndex: 0, toLayerId: layerId, toFrameIndex: 1, merge: true },
+    ]);
+    const mergedPx = resLayer.project.layers[0].frames[1].cel.pixels;
+    expect(mergedPx[1 * 6 + 1]).toBe('#0095e9'); // preserved
+    expect(mergedPx[4 * 6 + 4]).toBe('#fee761'); // merged on top
+  });
+
+  it('supports TRANSFORM_CEL (shift, flip, rotate, scale, align) on whole sprite or sub-region', () => {
+    let project = createProject(8, 8, 'TransformAI');
+    const layerId = project.layers[0].id;
+
+    project = applyCommands(project, [
+      {
+        type: 'DRAW_MATRIX',
+        layerId,
+        frameIndex: 0,
+        offsetX: 0,
+        offsetY: 0,
+        colorMap: { a: '#ff0000', b: '#00ff00' },
+        rows: ['ab', '..'],
+      },
+      // Flip horizontally and center on 8x8 canvas, then shift down by 1px
+      {
+        type: 'TRANSFORM_CEL',
+        layerId,
+        frameIndex: 0,
+        flipH: true,
+        align: 'centerBoth',
+        shiftY: 1,
+      },
+    ]).project;
+
+    const px = project.layers[0].frames[0].cel.pixels;
+    // Bounding box was 2x1 -> centerBoth places at x=3, y=3 -> shiftY +1 => y=4
+    // Flipped 'ab' => 'ba' at (3,4) and (4,4)
+    expect(px[0]).toBeNull();
+    expect(px[4 * 8 + 3]).toBe('#00ff00');
+    expect(px[4 * 8 + 4]).toBe('#ff0000');
+  });
+
+  it('supports UPDATE_PROJECT_META and SET_ACTIVE_VIEW via store executeCommands', () => {
+    const store = useEditorStore.getState();
+    store.createNewProject(16, 16, 'OldName');
+
+    const changed = useEditorStore.getState().executeCommands([
+      { type: 'CREATE_LAYER', layerId: 'hero', name: 'Hero' },
+      { type: 'ADD_FRAME' },
+      { type: 'UPDATE_PROJECT_META', name: 'Boss Knight', fps: 12 },
+      { type: 'SET_ACTIVE_VIEW', layerId: 'hero', frameIndex: 1 },
+    ]);
+
+    expect(changed).toBe(true);
+    const next = useEditorStore.getState();
+    expect(next.project.name).toBe('Boss Knight');
+    expect(next.fps).toBe(12);
+    expect(next.activeLayerId).toBe('hero');
+    expect(next.activeFrameIndex).toBe(1);
+
+    // SET_ACTIVE_VIEW alone updates view without duplicating undo history
+    const pastBefore = next.past.length;
+    const viewOnly = useEditorStore.getState().executeCommands([
+      { type: 'SET_ACTIVE_VIEW', frameIndex: 0 },
+    ]);
+    expect(viewOnly).toBe(true);
+    expect(useEditorStore.getState().activeFrameIndex).toBe(0);
+    expect(useEditorStore.getState().past.length).toBe(pastBefore);
+  });
+
+  it('parses all new AI automation command types in Gemini responses', () => {
+    const parsed = parseGeminiCommandsResponse(
+      JSON.stringify({
+        summary: 'Automated bounce + outline + recolor',
+        commands: [
+          { type: 'DRAW_ELLIPSE', layerId: 'l1', frameIndex: 0, x: 4, y: 4, width: 8, height: 8, color: '#e43b44', filled: true },
+          { type: 'APPLY_OUTLINE', layerId: 'l1', frameIndex: 0, color: '#181425' },
+          { type: 'DUPLICATE_FRAME', frameIndex: 0 },
+          { type: 'TRANSFORM_CEL', layerId: 'l1', frameIndex: 1, shiftY: 1 },
+          { type: 'REPLACE_COLOR', fromColor: '#e43b44', toColor: '#0095e9', allFrames: true },
+          { type: 'UPDATE_PROJECT_META', name: 'Slime Bounce', fps: 10 },
+        ],
+      })
+    );
+    expect(parsed.commands).toHaveLength(6);
+    expect(parsed.commands.map((c) => c.type)).toEqual([
+      'DRAW_ELLIPSE',
+      'APPLY_OUTLINE',
+      'DUPLICATE_FRAME',
+      'TRANSFORM_CEL',
+      'REPLACE_COLOR',
+      'UPDATE_PROJECT_META',
+    ]);
+  });
+});

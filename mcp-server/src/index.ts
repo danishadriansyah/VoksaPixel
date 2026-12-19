@@ -32,6 +32,11 @@ interface CanvasSnapshot {
   }>;
   palette: string[];
   imageDataUrl: string;
+  inspectedFrameIndex?: number;
+  frames?: Array<{
+    frameIndex: number;
+    imageDataUrl: string;
+  }>;
 }
 
 interface BridgePending {
@@ -268,6 +273,100 @@ const DeleteFrameTagSchema = z.object({
   tagId: z.string(),
 });
 
+const DrawLineSchema = z.object({
+  type: z.literal('DRAW_LINE'),
+  layerId: z.string(),
+  frameIndex: z.number().int().min(0),
+  x0: z.number().int(),
+  y0: z.number().int(),
+  x1: z.number().int(),
+  y1: z.number().int(),
+  color: z.string().nullable(),
+  force: z.boolean().optional(),
+});
+
+const DrawEllipseSchema = z.object({
+  type: z.literal('DRAW_ELLIPSE'),
+  layerId: z.string(),
+  frameIndex: z.number().int().min(0),
+  x: z.number().int(),
+  y: z.number().int(),
+  width: z.number().int().min(1),
+  height: z.number().int().min(1),
+  color: z.string().nullable(),
+  filled: z.boolean().optional(),
+  force: z.boolean().optional(),
+});
+
+const ApplyOutlineSchema = z.object({
+  type: z.literal('APPLY_OUTLINE'),
+  layerId: z.string(),
+  frameIndex: z.number().int().min(0),
+  color: z.string(),
+  includeDiagonals: z.boolean().optional(),
+  allFrames: z.boolean().optional(),
+  force: z.boolean().optional(),
+});
+
+const ReplaceColorSchema = z.object({
+  type: z.literal('REPLACE_COLOR'),
+  fromColor: z.string(),
+  toColor: z.string().nullable(),
+  layerId: z.string().optional(),
+  frameIndex: z.number().int().min(0).optional(),
+  allLayers: z.boolean().optional(),
+  allFrames: z.boolean().optional(),
+  force: z.boolean().optional(),
+});
+
+const TransformCelSchema = z.object({
+  type: z.literal('TRANSFORM_CEL'),
+  layerId: z.string(),
+  frameIndex: z.number().int().min(0),
+  region: z
+    .object({
+      x: z.number().int(),
+      y: z.number().int(),
+      width: z.number().int().min(1),
+      height: z.number().int().min(1),
+    })
+    .optional(),
+  shiftX: z.number().int().optional(),
+  shiftY: z.number().int().optional(),
+  flipH: z.boolean().optional(),
+  flipV: z.boolean().optional(),
+  rotate: z.enum(['cw', 'ccw', '180']).optional(),
+  scaleWidth: z.number().int().min(1).max(512).optional(),
+  scaleHeight: z.number().int().min(1).max(512).optional(),
+  align: z
+    .enum(['left', 'centerX', 'right', 'top', 'centerY', 'bottom', 'centerBoth'])
+    .optional(),
+  allFrames: z.boolean().optional(),
+  force: z.boolean().optional(),
+});
+
+const CopyCelSchema = z.object({
+  type: z.literal('COPY_CEL'),
+  fromLayerId: z.string(),
+  fromFrameIndex: z.number().int().min(0),
+  toLayerId: z.string(),
+  toFrameIndex: z.number().int().min(0),
+  merge: z.boolean().optional(),
+  force: z.boolean().optional(),
+});
+
+const UpdateProjectMetaSchema = z.object({
+  type: z.literal('UPDATE_PROJECT_META'),
+  name: z.string().optional(),
+  fps: z.number().int().min(1).max(24).optional(),
+});
+
+const SetActiveViewSchema = z.object({
+  type: z.literal('SET_ACTIVE_VIEW'),
+  layerId: z.string().optional(),
+  frameIndex: z.number().int().min(0).optional(),
+});
+
 const SetPaletteSchema = z.object({
   type: z.literal('SET_PALETTE'),
   colors: z.array(z.string()),
@@ -277,9 +376,15 @@ const SetPaletteSchema = z.object({
 const CanvasCommandSchema = z.discriminatedUnion('type', [
   DrawMatrixSchema,
   DrawRectSchema,
+  DrawLineSchema,
+  DrawEllipseSchema,
   DrawPixelsSchema,
   FillAreaSchema,
   ClearCelSchema,
+  ApplyOutlineSchema,
+  ReplaceColorSchema,
+  TransformCelSchema,
+  CopyCelSchema,
   CreateLayerSchema,
   DeleteLayerSchema,
   ReorderLayerSchema,
@@ -293,12 +398,14 @@ const CanvasCommandSchema = z.discriminatedUnion('type', [
   UpdateFrameTagSchema,
   DeleteFrameTagSchema,
   SetPaletteSchema,
+  UpdateProjectMetaSchema,
+  SetActiveViewSchema,
 ]);
 
 function createMcpServer(): McpServer {
   const server = new McpServer({
-    name: 'pixelforge-studio-mcp',
-    version: '0.1.0',
+    name: 'voksa-pixel-mcp',
+    version: '0.3.0',
   });
 
   server.registerTool(
@@ -306,30 +413,50 @@ function createMcpServer(): McpServer {
     {
       title: 'Get Canvas State',
       description:
-        'Reads the live pixel editor canvas dimensions, active layer/frame, layers, animation frame tags, color palette, and a base64 PNG image of the composited active frame.',
-      inputSchema: {},
+        'Reads the live pixel editor canvas dimensions, project name, FPS, active layer/frame, layers, animation frame tags, color palette, and base64 PNG image(s). Optionally pass frameIndex or frameIndices (up to 8) to inspect other frames.',
+      inputSchema: {
+        frameIndex: z.number().int().min(0).optional(),
+        frameIndices: z.array(z.number().int().min(0)).max(8).optional(),
+      },
     },
-    async () => {
-      const reply = await sendBridgeRequest({ type: 'GET_SNAPSHOT' });
+    async ({ frameIndex, frameIndices }) => {
+      const reply = await sendBridgeRequest({
+        type: 'GET_SNAPSHOT',
+        ...(frameIndex !== undefined ? { frameIndex } : {}),
+        ...(frameIndices && frameIndices.length > 0 ? { frameIndices } : {}),
+      });
       const snapshot = reply.snapshot as CanvasSnapshot;
-      const { imageDataUrl, ...meta } = snapshot;
-      const base64Png = imageDataUrl.includes(',')
-        ? imageDataUrl.split(',')[1]
-        : imageDataUrl;
+      const { imageDataUrl, frames, ...meta } = snapshot;
+      const content: Array<
+        | { type: 'text'; text: string }
+        | { type: 'image'; data: string; mimeType: string }
+      > = [
+        {
+          type: 'text',
+          text: JSON.stringify(meta, null, 2),
+        },
+      ];
 
-      return {
-        content: [
-          {
-            type: 'text',
-            text: JSON.stringify(meta, null, 2),
-          },
-          {
-            type: 'image',
-            data: base64Png,
-            mimeType: 'image/png',
-          },
-        ],
-      };
+      if (frames && frames.length > 0) {
+        for (const f of frames) {
+          const png = f.imageDataUrl.includes(',')
+            ? f.imageDataUrl.split(',')[1]
+            : f.imageDataUrl;
+          content.push({ type: 'text', text: `Frame ${f.frameIndex}:` });
+          content.push({ type: 'image', data: png, mimeType: 'image/png' });
+        }
+      } else {
+        const base64Png = imageDataUrl.includes(',')
+          ? imageDataUrl.split(',')[1]
+          : imageDataUrl;
+        content.push({
+          type: 'image',
+          data: base64Png,
+          mimeType: 'image/png',
+        });
+      }
+
+      return { content };
     }
   );
 
@@ -338,7 +465,7 @@ function createMcpServer(): McpServer {
     {
       title: 'Execute Canvas Commands',
       description:
-        'Executes an ordered batch of CanvasCommand mutations (DRAW_MATRIX, DRAW_RECT, DRAW_PIXELS, FILL_AREA, CLEAR_CEL, CREATE_LAYER, ADD_FRAME, DUPLICATE_FRAME, UPDATE_FRAME, RESIZE_CANVAS, CREATE_FRAME_TAG, SET_PALETTE, etc.) on the live browser pixel canvas as a single undoable step.',
+        'Executes an ordered batch of up to 26 CanvasCommand types (DRAW_MATRIX, DRAW_RECT, DRAW_LINE, DRAW_ELLIPSE, DRAW_PIXELS, FILL_AREA, CLEAR_CEL, APPLY_OUTLINE, REPLACE_COLOR, TRANSFORM_CEL, COPY_CEL, CREATE_LAYER, DELETE_LAYER, REORDER_LAYER, UPDATE_LAYER, ADD_FRAME, DUPLICATE_FRAME, DELETE_FRAME, UPDATE_FRAME, RESIZE_CANVAS, CREATE_FRAME_TAG, UPDATE_FRAME_TAG, DELETE_FRAME_TAG, SET_PALETTE, UPDATE_PROJECT_META, SET_ACTIVE_VIEW) on the live browser pixel canvas as a single undoable step.',
       inputSchema: {
         summary: z
           .string()

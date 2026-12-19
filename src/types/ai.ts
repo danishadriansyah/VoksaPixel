@@ -43,6 +43,11 @@ export interface CanvasSnapshot {
   }>;
   palette: string[];
   imageDataUrl: string;
+  inspectedFrameIndex?: number;
+  frames?: Array<{
+    frameIndex: number;
+    imageDataUrl: string;
+  }>;
 }
 
 export interface CopilotLogEntry {

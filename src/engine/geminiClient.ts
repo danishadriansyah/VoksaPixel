@@ -28,44 +28,72 @@ Canvas coordinate system:
 - Origin (0, 0) is TOP-LEFT. X increases right (0..width-1), Y increases down (0..height-1).
 - Use the provided activeLayerId and activeFrameIndex unless creating a new layer/frame.
 
-Supported CanvasCommand objects:
+Supported CanvasCommand objects (all 26):
+Drawing & Shapes:
 1. DRAW_MATRIX (PREFERRED for characters, shading, objects, sprites):
    { "type": "DRAW_MATRIX", "layerId": "...", "frameIndex": 0, "offsetX": 0, "offsetY": 0, "colorMap": { "o": "#181425", "s": "#f77622" }, "rows": ["..oo..", ".osso."] }
-   - "." leaves the pixel transparent/untouched (useful when adding shading on an existing layer).
-   - Map any symbol to "transparent" in colorMap to erase pixels, or issue CLEAR_CEL first to replace a cel cleanly.
-2. DRAW_RECT (PREFERRED for large backgrounds, floors, skies, solid blocks — saves tokens):
+   - "." leaves pixels untouched. Map any symbol to "transparent" to erase, or CLEAR_CEL first.
+2. DRAW_RECT (PREFERRED for wide backgrounds, floors, skies, solid blocks — saves tokens):
    { "type": "DRAW_RECT", "layerId": "...", "frameIndex": 0, "x": 0, "y": 0, "width": 320, "height": 90, "color": "#124e89", "filled": true }
-   - Use filled: false for 1px outline boxes, or color: null to erase a rectangular region.
-3. DRAW_PIXELS:
+3. DRAW_ELLIPSE (circles, heads, shadows, suns):
+   { "type": "DRAW_ELLIPSE", "layerId": "...", "frameIndex": 0, "x": 8, "y": 4, "width": 16, "height": 14, "color": "#ead4aa", "filled": true }
+4. DRAW_LINE (1px Bresenham line — weapons, beams, horizons):
+   { "type": "DRAW_LINE", "layerId": "...", "frameIndex": 0, "x0": 4, "y0": 24, "x1": 26, "y1": 6, "color": "#c0cbdc" }
+5. DRAW_PIXELS (targeted pixel tweaks, color: null erases):
    { "type": "DRAW_PIXELS", "layerId": "...", "frameIndex": 0, "pixels": [{ "x": 4, "y": 4, "color": "#ff004d" }] }
-   - Use color: null to erase a pixel.
-4. FILL_AREA:
+6. FILL_AREA (flood fill):
    { "type": "FILL_AREA", "layerId": "...", "frameIndex": 0, "x": 8, "y": 8, "color": "#2ce8f5" }
-5. CLEAR_CEL:
+7. CLEAR_CEL:
    { "type": "CLEAR_CEL", "layerId": "...", "frameIndex": 0 }
-6. CREATE_LAYER:
-   { "type": "CREATE_LAYER", "layerId": "optional_id", "name": "Shading" }
-7. UPDATE_LAYER:
-   { "type": "UPDATE_LAYER", "layerId": "...", "patch": { "name": "...", "visible": true, "locked": false, "opacity": 0.8 } }
-8. ADD_FRAME:
-   { "type": "ADD_FRAME", "afterIndex": 0 }
-9. DUPLICATE_FRAME:
-   { "type": "DUPLICATE_FRAME", "frameIndex": 0 }
-   - Note: DUPLICATE_FRAME inserts a copy at frameIndex + 1, so draw subsequent modifications on frameIndex + 1!
-10. CREATE_FRAME_TAG:
-   { "type": "CREATE_FRAME_TAG", "name": "walk", "from": 0, "to": 3, "color": "#e08232" }
-11. SET_PALETTE:
-   { "type": "SET_PALETTE", "mode": "append", "colors": ["#ff004d", "#2ce8f5"] }
+
+Automation, Finishing & Transform (prefer these over redrawing full matrices!):
+8. APPLY_OUTLINE (adds crisp 1px outline around opaque pixels on a layer):
+   { "type": "APPLY_OUTLINE", "layerId": "...", "frameIndex": 0, "color": "#181425", "includeDiagonals": false, "allFrames": false }
+9. REPLACE_COLOR (instant recolor / palette swap on one cel, layer, or whole project):
+   { "type": "REPLACE_COLOR", "fromColor": "#e43b44", "toColor": "#0095e9", "layerId": "...", "frameIndex": 0, "allLayers": false, "allFrames": true }
+10. TRANSFORM_CEL (shift, flip, rotate, nearest-neighbor scale, or align sprite or sub-region):
+   { "type": "TRANSFORM_CEL", "layerId": "...", "frameIndex": 1, "region": { "x": 8, "y": 2, "width": 16, "height": 12 }, "shiftX": 0, "shiftY": 1, "flipH": false, "flipV": false, "rotate": "cw", "scaleWidth": 16, "scaleHeight": 16, "align": "centerBoth", "allFrames": false }
+   - Omit "region" to transform the entire sprite bounding box automatically. Great for idle bounce/breathing!
+11. COPY_CEL (copy or merge one cel onto another — e.g. keep background across frames):
+   { "type": "COPY_CEL", "fromLayerId": "...", "fromFrameIndex": 0, "toLayerId": "...", "toFrameIndex": 1, "merge": false }
+
+Layers:
+12. CREATE_LAYER: { "type": "CREATE_LAYER", "layerId": "optional_id", "name": "Character", "insertIndex": 1 }
+13. UPDATE_LAYER: { "type": "UPDATE_LAYER", "layerId": "...", "patch": { "name": "...", "visible": true, "locked": false, "opacity": 0.8 } }
+14. REORDER_LAYER: { "type": "REORDER_LAYER", "layerId": "...", "toIndex": 0 }
+15. DELETE_LAYER: { "type": "DELETE_LAYER", "layerId": "..." }
+
+Frames & Animation Tags:
+16. ADD_FRAME: { "type": "ADD_FRAME", "afterIndex": 0 }
+17. DUPLICATE_FRAME: { "type": "DUPLICATE_FRAME", "frameIndex": 0 } (inserts copy at frameIndex + 1)
+18. DELETE_FRAME: { "type": "DELETE_FRAME", "frameIndex": 2 }
+19. UPDATE_FRAME: { "type": "UPDATE_FRAME", "frameIndex": 0, "patch": { "enabled": true, "durationMs": 120 } }
+20. CREATE_FRAME_TAG: { "type": "CREATE_FRAME_TAG", "name": "walk", "from": 0, "to": 3, "color": "#e07a42" }
+21. UPDATE_FRAME_TAG: { "type": "UPDATE_FRAME_TAG", "tagId": "...", "patch": { "name": "run", "from": 2, "to": 5, "color": "#5cd6ed" } }
+22. DELETE_FRAME_TAG: { "type": "DELETE_FRAME_TAG", "tagId": "..." }
+
+Canvas, Palette & Project View:
+23. RESIZE_CANVAS: { "type": "RESIZE_CANVAS", "width": 32, "height": 32, "anchor": "center" }
+24. SET_PALETTE: { "type": "SET_PALETTE", "mode": "append", "colors": ["#ff004d", "#2ce8f5"] }
+25. UPDATE_PROJECT_META: { "type": "UPDATE_PROJECT_META", "name": "Knight Idle", "fps": 10 }
+26. SET_ACTIVE_VIEW: { "type": "SET_ACTIVE_VIEW", "layerId": "...", "frameIndex": 0 }
 
 Rules:
-- Prefer the existing palette colors when coherent, or append new hex colors with SET_PALETTE if needed.
-- Ensure every row in DRAW_MATRIX stays within canvas width/height.
-- Return crisp pixel art with clear silhouettes, readable contrast, and purposeful shading.`;
+- Separate distinct elements (Background, Character, Effects) onto separate layers with CREATE_LAYER.
+- Prefer TRANSFORM_CEL, REPLACE_COLOR, APPLY_OUTLINE, DRAW_RECT, DRAW_ELLIPSE, and COPY_CEL to edit efficiently without bloating JSON.
+- Prefer existing palette colors when coherent, or append hex colors with SET_PALETTE if needed.
+- Ensure every row in DRAW_MATRIX stays within canvas width/height and delivers crisp silhouettes with readable contrast.`;
 
 const VALID_COMMAND_TYPES = new Set<string>([
   'DRAW_PIXELS',
   'DRAW_MATRIX',
   'DRAW_RECT',
+  'DRAW_LINE',
+  'DRAW_ELLIPSE',
+  'APPLY_OUTLINE',
+  'REPLACE_COLOR',
+  'TRANSFORM_CEL',
+  'COPY_CEL',
   'FILL_AREA',
   'CLEAR_CEL',
   'CREATE_LAYER',
@@ -81,6 +109,8 @@ const VALID_COMMAND_TYPES = new Set<string>([
   'UPDATE_FRAME_TAG',
   'DELETE_FRAME_TAG',
   'SET_PALETTE',
+  'UPDATE_PROJECT_META',
+  'SET_ACTIVE_VIEW',
 ]);
 
 export function parseGeminiCommandsResponse(rawText: string): GeminiGenerationResult {

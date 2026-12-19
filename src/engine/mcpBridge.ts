@@ -9,6 +9,8 @@ interface BridgeRequestMessage {
   type: 'GET_SNAPSHOT' | 'EXECUTE_COMMANDS' | 'PING';
   commands?: CanvasCommand[];
   summary?: string;
+  frameIndex?: number;
+  frameIndices?: number[];
 }
 
 class McpWebSocketBridge {
@@ -59,7 +61,7 @@ class McpWebSocketBridge {
         socket.send(
           JSON.stringify({
             type: 'HELLO',
-            client: 'pixelforge-studio',
+            client: 'voksa-pixel',
             sessionId: useAIStore.getState().settings.mcpSessionId,
           })
         );
@@ -163,7 +165,10 @@ class McpWebSocketBridge {
 
     if (msg.type === 'GET_SNAPSHOT') {
       try {
-        const snapshot = getCanvasSnapshot();
+        const snapshot = getCanvasSnapshot({
+          frameIndex: msg.frameIndex,
+          frameIndices: msg.frameIndices,
+        });
         socket.send(
           JSON.stringify({
             id: msg.id,

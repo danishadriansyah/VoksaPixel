@@ -342,7 +342,7 @@ const AISettingsDialog: React.FC = () => {
                     type="text"
                     value={settings.mcpWsUrl}
                     onChange={(e) => updateSettings({ mcpWsUrl: e.target.value })}
-                    placeholder="wss://pixelforge-mcp-bridge.<you>.workers.dev/ws"
+                    placeholder="wss://voksa-pixel-mcp.<you>.workers.dev/ws"
                     className="flex-1 rounded border border-[#2f3035] bg-[#0d0e13] px-3 py-1.5 font-mono text-xs text-white focus:border-[#e07a42] focus:outline-none"
                   />
 

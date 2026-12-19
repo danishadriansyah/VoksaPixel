@@ -17,8 +17,8 @@ export interface JsonRpcResponse {
 }
 
 export const MCP_SERVER_INFO = {
-  name: 'pixelforge-studio-mcp',
-  version: '0.2.0',
+  name: 'voksa-pixel-mcp',
+  version: '0.3.0',
 };
 
 export const DEFAULT_PROTOCOL_VERSION = '2025-03-26';
@@ -26,9 +26,15 @@ export const DEFAULT_PROTOCOL_VERSION = '2025-03-26';
 export const ALLOWED_COMMAND_TYPES = new Set([
   'DRAW_MATRIX',
   'DRAW_RECT',
+  'DRAW_LINE',
+  'DRAW_ELLIPSE',
   'DRAW_PIXELS',
   'FILL_AREA',
   'CLEAR_CEL',
+  'APPLY_OUTLINE',
+  'REPLACE_COLOR',
+  'TRANSFORM_CEL',
+  'COPY_CEL',
   'CREATE_LAYER',
   'DELETE_LAYER',
   'REORDER_LAYER',
@@ -42,6 +48,8 @@ export const ALLOWED_COMMAND_TYPES = new Set([
   'UPDATE_FRAME_TAG',
   'DELETE_FRAME_TAG',
   'SET_PALETTE',
+  'UPDATE_PROJECT_META',
+  'SET_ACTIVE_VIEW',
 ]);
 
 export const MCP_TOOLS = [
@@ -49,10 +57,22 @@ export const MCP_TOOLS = [
     name: 'get_canvas_state',
     title: 'Get Canvas State',
     description:
-      'Reads the live Pixelforge Studio canvas dimensions, active layer/frame, layers, animation frame tags, color palette, and a base64 PNG image of the composited active frame.',
+      'Reads the live Voksa Pixel canvas dimensions, project name, FPS, active layer/frame, layers, animation frame tags, color palette, and base64 PNG image(s). Optionally pass frameIndex to inspect a specific frame, or frameIndices (up to 8) to inspect multiple animation frames in one call.',
     inputSchema: {
       type: 'object',
-      properties: {},
+      properties: {
+        frameIndex: {
+          type: 'integer',
+          minimum: 0,
+          description: 'Optional 0-based frame index to render as the primary PNG snapshot.',
+        },
+        frameIndices: {
+          type: 'array',
+          maxItems: 8,
+          items: { type: 'integer', minimum: 0 },
+          description: 'Optional list of up to 8 0-based frame indices to inspect together.',
+        },
+      },
       additionalProperties: false,
     },
   },
@@ -60,7 +80,7 @@ export const MCP_TOOLS = [
     name: 'execute_canvas_commands',
     title: 'Execute Canvas Commands',
     description:
-      'Executes an ordered batch of CanvasCommand mutations (DRAW_MATRIX, DRAW_RECT, DRAW_PIXELS, FILL_AREA, CLEAR_CEL, CREATE_LAYER, DELETE_LAYER, REORDER_LAYER, UPDATE_LAYER, ADD_FRAME, DUPLICATE_FRAME, DELETE_FRAME, UPDATE_FRAME, RESIZE_CANVAS, CREATE_FRAME_TAG, UPDATE_FRAME_TAG, DELETE_FRAME_TAG, SET_PALETTE) on the live browser pixel canvas as a single undoable step. Prefer DRAW_RECT / FILL_AREA for wide backgrounds and localized DRAW_MATRIX with offsetX/offsetY for sprites.',
+      'Executes an ordered batch of up to 26 CanvasCommand types on the live browser pixel canvas as a single undoable step: DRAW_MATRIX, DRAW_RECT, DRAW_LINE, DRAW_ELLIPSE, DRAW_PIXELS, FILL_AREA, CLEAR_CEL, APPLY_OUTLINE, REPLACE_COLOR, TRANSFORM_CEL (shift/flip/rotate/scale/align whole sprite or sub-region), COPY_CEL (copy or merge across layers/frames), CREATE_LAYER, DELETE_LAYER, REORDER_LAYER, UPDATE_LAYER, ADD_FRAME, DUPLICATE_FRAME, DELETE_FRAME, UPDATE_FRAME, RESIZE_CANVAS, CREATE_FRAME_TAG, UPDATE_FRAME_TAG, DELETE_FRAME_TAG, SET_PALETTE, UPDATE_PROJECT_META (name/fps), SET_ACTIVE_VIEW (layerId/frameIndex). Prefer DRAW_RECT/DRAW_ELLIPSE/DRAW_LINE/TRANSFORM_CEL/REPLACE_COLOR/APPLY_OUTLINE/COPY_CEL to automate workflows cleanly with minimal tokens.',
     inputSchema: {
       type: 'object',
       required: ['commands'],
@@ -96,11 +116,47 @@ export const MCP_TOOLS = [
               },
               x: { type: 'integer' },
               y: { type: 'integer' },
+              x0: { type: 'integer' },
+              y0: { type: 'integer' },
+              x1: { type: 'integer' },
+              y1: { type: 'integer' },
               width: { type: 'integer', minimum: 1 },
               height: { type: 'integer', minimum: 1 },
               color: { type: ['string', 'null'] },
               filled: { type: 'boolean' },
               force: { type: 'boolean' },
+              includeDiagonals: { type: 'boolean' },
+              allFrames: { type: 'boolean' },
+              allLayers: { type: 'boolean' },
+              fromColor: { type: 'string' },
+              toColor: { type: ['string', 'null'] },
+              region: {
+                type: 'object',
+                required: ['x', 'y', 'width', 'height'],
+                properties: {
+                  x: { type: 'integer' },
+                  y: { type: 'integer' },
+                  width: { type: 'integer', minimum: 1 },
+                  height: { type: 'integer', minimum: 1 },
+                },
+              },
+              shiftX: { type: 'integer' },
+              shiftY: { type: 'integer' },
+              flipH: { type: 'boolean' },
+              flipV: { type: 'boolean' },
+              rotate: { type: 'string', enum: ['cw', 'ccw', '180'] },
+              scaleWidth: { type: 'integer', minimum: 1, maximum: 512 },
+              scaleHeight: { type: 'integer', minimum: 1, maximum: 512 },
+              align: {
+                type: 'string',
+                enum: ['left', 'centerX', 'right', 'top', 'centerY', 'bottom', 'centerBoth'],
+              },
+              fromLayerId: { type: 'string' },
+              fromFrameIndex: { type: 'integer', minimum: 0 },
+              toLayerId: { type: 'string' },
+              toFrameIndex: { type: 'integer', minimum: 0 },
+              merge: { type: 'boolean' },
+              fps: { type: 'integer', minimum: 1, maximum: 24 },
               pixels: {
                 type: 'array',
                 items: {

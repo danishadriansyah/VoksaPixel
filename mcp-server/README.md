@@ -1,6 +1,6 @@
-# Pixelforge Studio — MCP Bridge Server
+# Voksa Pixel — Local MCP Bridge Server
 
-Standalone local bridge connecting **Pixelforge Studio** (in your browser) to **Gemini Web Developer Mode** via Model Context Protocol (Streamable HTTP on port `8000`) and WebSocket (port `8765`).
+Standalone local bridge connecting **Voksa Pixel** (in your browser) to **Gemini Web Developer Mode** via Model Context Protocol (Streamable HTTP on port `8000`) and WebSocket (port `8765`).
 
 ---
 
@@ -9,7 +9,7 @@ Standalone local bridge connecting **Pixelforge Studio** (in your browser) to **
 1. Go to [Google AI Studio](https://aistudio.google.com/apikey) and sign in with your Google account.
 2. Click **Create API key** — you do **not** need to link a billing account for the free tier.
 3. Copy the generated key (`AIzaSy...`).
-4. In Pixelforge Studio, open **AI Settings > In-App Gemini API**, paste your key, and click **Test Connection**.
+4. In Voksa Pixel, open **AI Settings > In-App Gemini API**, paste your key, and click **Test Connection**.
 
 ### Rate-Limit & Quality Tips
 - Use **`16x16`** or **`32x32`** canvases for sharp pixel silhouettes and compact `DRAW_MATRIX` payloads.
@@ -35,7 +35,7 @@ Standalone local bridge connecting **Pixelforge Studio** (in your browser) to **
    - Streamable HTTP MCP server on `http://localhost:8000/mcp` (health check at `http://localhost:8000/health`)
 
 2. **Connect the browser editor:**
-   - Open Pixelforge Studio -> **AI Settings > MCP Bridge (Gemini Web)**.
+   - Open Voksa Pixel -> **AI Settings > MCP Bridge (Gemini Web)**.
    - Confirm the WebSocket URL is `ws://localhost:8765` and click **Connect** (status turns green: `Connected`).
 
 3. **Expose port `8000` with Cloudflare Tunnel:**
@@ -61,8 +61,8 @@ Standalone local bridge connecting **Pixelforge Studio** (in your browser) to **
 
 | Tool Name | Purpose |
 | :--- | :--- |
-| `get_canvas_state` | Fetches live `width`, `height`, `activeLayerId`, `activeFrameIndex`, `layers`, `frameTags`, `palette`, and the composited active frame PNG image. |
-| `execute_canvas_commands` | Executes an array of `CanvasCommand` objects (`DRAW_MATRIX`, `DRAW_PIXELS`, `FILL_AREA`, `CLEAR_CEL`, `CREATE_LAYER`, `ADD_FRAME`, `DUPLICATE_FRAME`, `CREATE_FRAME_TAG`, `SET_PALETTE`, etc.) in a single undoable step. |
+| `get_canvas_state` | Fetches live `width`, `height`, `activeLayerId`, `activeFrameIndex`, `layers`, `frameTags`, `palette`, and PNG image(s) (supports optional `frameIndex` or `frameIndices` up to 8 frames). |
+| `execute_canvas_commands` | Executes an array of up to 26 `CanvasCommand` objects (`DRAW_MATRIX`, `DRAW_RECT`, `DRAW_LINE`, `DRAW_ELLIPSE`, `DRAW_PIXELS`, `FILL_AREA`, `CLEAR_CEL`, `APPLY_OUTLINE`, `REPLACE_COLOR`, `TRANSFORM_CEL`, `COPY_CEL`, `CREATE_LAYER`, `ADD_FRAME`, `DUPLICATE_FRAME`, `CREATE_FRAME_TAG`, `SET_PALETTE`, `UPDATE_PROJECT_META`, `SET_ACTIVE_VIEW`, etc.) in a single undoable step. |
 
 ---
 

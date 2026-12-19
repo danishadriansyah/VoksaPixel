@@ -38,6 +38,11 @@ interface CanvasSnapshot {
   }>;
   palette: string[];
   imageDataUrl: string;
+  inspectedFrameIndex?: number;
+  frames?: Array<{
+    frameIndex: number;
+    imageDataUrl: string;
+  }>;
 }
 
 interface PendingBridgeCall {
@@ -139,7 +144,7 @@ export default {
         const data = (await res.json()) as Record<string, unknown>;
         return jsonResponse({
           ok: true,
-          service: 'pixelforge-mcp-worker',
+          service: 'voksa-pixel-mcp-worker',
           authConfigured: true,
           sessionId,
           ...data,
@@ -147,7 +152,7 @@ export default {
       }
       return jsonResponse({
         ok: true,
-        service: 'pixelforge-mcp-worker',
+        service: 'voksa-pixel-mcp-worker',
         authConfigured: Boolean(expected),
       });
     }
@@ -193,7 +198,7 @@ export default {
 
     return jsonResponse(
       {
-        service: 'pixelforge-mcp-worker',
+        service: 'voksa-pixel-mcp-worker',
         endpoints: ['/health', '/ws?token=...&session=default', '/mcp?token=...&session=default'],
       },
       404
@@ -304,19 +309,44 @@ export class PixelForgeBridgeDO extends DurableObject<Env> {
 
       try {
         if (toolName === 'get_canvas_state') {
-          const reply = await this.sendBridgeRequest({ type: 'GET_SNAPSHOT' });
-          const snapshot = reply.snapshot as CanvasSnapshot;
-          const { imageDataUrl, ...meta } = snapshot;
-          const base64Png = imageDataUrl.includes(',')
-            ? imageDataUrl.split(',')[1]
-            : imageDataUrl;
+          const frameIndex =
+            typeof args.frameIndex === 'number' && Number.isFinite(args.frameIndex)
+              ? Math.trunc(args.frameIndex)
+              : undefined;
+          const frameIndices = Array.isArray(args.frameIndices)
+            ? args.frameIndices
+                .filter((n): n is number => typeof n === 'number' && Number.isFinite(n))
+                .slice(0, 8)
+            : undefined;
 
-          return jsonRpcResult(id, {
-            content: [
-              { type: 'text', text: JSON.stringify(meta, null, 2) },
-              { type: 'image', data: base64Png, mimeType: 'image/png' },
-            ],
+          const reply = await this.sendBridgeRequest({
+            type: 'GET_SNAPSHOT',
+            ...(frameIndex !== undefined ? { frameIndex } : {}),
+            ...(frameIndices && frameIndices.length > 0 ? { frameIndices } : {}),
           });
+          const snapshot = reply.snapshot as CanvasSnapshot;
+          const { imageDataUrl, frames, ...meta } = snapshot;
+          const content: Array<
+            | { type: 'text'; text: string }
+            | { type: 'image'; data: string; mimeType: string }
+          > = [{ type: 'text', text: JSON.stringify(meta, null, 2) }];
+
+          if (frames && frames.length > 0) {
+            for (const f of frames) {
+              const png = f.imageDataUrl.includes(',')
+                ? f.imageDataUrl.split(',')[1]
+                : f.imageDataUrl;
+              content.push({ type: 'text', text: `Frame ${f.frameIndex}:` });
+              content.push({ type: 'image', data: png, mimeType: 'image/png' });
+            }
+          } else {
+            const base64Png = imageDataUrl.includes(',')
+              ? imageDataUrl.split(',')[1]
+              : imageDataUrl;
+            content.push({ type: 'image', data: base64Png, mimeType: 'image/png' });
+          }
+
+          return jsonRpcResult(id, { content });
         }
 
         if (toolName === 'execute_canvas_commands') {
@@ -401,7 +431,7 @@ export class PixelForgeBridgeDO extends DurableObject<Env> {
     if (!socket) {
       return Promise.reject(
         new Error(
-          'No Pixelforge Studio browser tab is connected to this session. Open your Pixelforge web app -> AI Settings -> MCP Bridge -> Connect.'
+          'No Voksa Pixel browser tab is connected to this session. Open your Voksa Pixel web app -> AI Settings -> MCP Bridge -> Connect.'
         )
       );
     }
@@ -411,7 +441,7 @@ export class PixelForgeBridgeDO extends DurableObject<Env> {
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
         this.pending.delete(id);
-        reject(new Error('Timed out waiting for Pixelforge Studio browser response.'));
+        reject(new Error('Timed out waiting for Voksa Pixel browser response.'));
       }, timeoutMs);
 
       this.pending.set(id, { socket: activeSocket, resolve, reject, timer });
@@ -468,7 +498,7 @@ export class PixelForgeBridgeDO extends DurableObject<Env> {
     for (const [reqId, entry] of this.pending.entries()) {
       if (entry.socket === ws) {
         clearTimeout(entry.timer);
-        entry.reject(new Error('Pixelforge Studio browser tab disconnected.'));
+        entry.reject(new Error('Voksa Pixel browser tab disconnected.'));
         this.pending.delete(reqId);
       }
     }

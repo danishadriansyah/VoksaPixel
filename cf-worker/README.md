@@ -1,6 +1,6 @@
-# Pixelforge Studio — Cloudflare Workers MCP Bridge (`cf-worker/`)
+# Voksa Pixel — Cloudflare Workers MCP Bridge (`cf-worker/`)
 
-A free-tier (\$0, no credit card, 0-second cold start) cloud bridge powered by **Cloudflare Workers + Durable Objects (SQLite + WebSocket Hibernation)**. Connects a hosted **Pixelforge Studio** frontend (e.g. Netlify) directly to **Gemini Web Developer Mode** with no local terminal required.
+A free-tier (\$0, no credit card, 0-second cold start) cloud bridge powered by **Cloudflare Workers + Durable Objects (SQLite + WebSocket Hibernation)**. Connects a hosted **Voksa Pixel** frontend (e.g. Netlify) directly to **Gemini Web Developer Mode** with no local terminal required.
 
 ## Security & Session Isolation
 - **Fail-closed by default:** Requests to `/mcp` and `/ws` return `503` until `MCP_AUTH_TOKEN` is configured as a Cloudflare Secret, and `401` on invalid/missing tokens (validated with constant-time comparison).
@@ -39,5 +39,5 @@ npx wrangler secret put MCP_AUTH_TOKEN
 
 ## Endpoints
 - `GET /health` — public health check (never leaks session/client data unless authenticated).
-- `GET /ws?token=<TOKEN>&session=<ID>` — WebSocket connection from Pixelforge Studio in the browser (handles `"ping"`/`"pong"` via WebSocket Hibernation auto-response).
+- `GET /ws?token=<TOKEN>&session=<ID>` — WebSocket connection from Voksa Pixel in the browser (handles `"ping"`/`"pong"` via WebSocket Hibernation auto-response).
 - `POST /mcp?token=<TOKEN>&session=<ID>` — Streamable HTTP MCP JSON-RPC 2.0 endpoint for Gemini Web Developer Mode (accepts either `?token=` or `Authorization: Bearer <TOKEN>`).

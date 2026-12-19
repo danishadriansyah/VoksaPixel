@@ -1,10 +1,10 @@
-# Pixelforge Studio
+# Voksa Pixel
 
-A desktop-class 2D pixel art and sprite animation editor built with React, TypeScript, Vite, Tailwind CSS, and Zustand. Combines Aseprite-style animation tooling with Illustrator/CorelDRAW-inspired precision transforms, a live **Character Test Sandbox**, a **Game Engine Export Bridge** (`.zip`), and a **Dual-Mode AI Copilot** (In-App Gemini API or Cloud MCP Bridge for Gemini Web Developer Mode).
+A desktop-class 2D pixel art and sprite animation studio—part of the **Voksa** 2D, 2.5D & 3D game creation ecosystem. Built with React, TypeScript, Vite, Tailwind CSS, and Zustand, Voksa Pixel combines Aseprite-style animation tooling with Illustrator/CorelDRAW-inspired precision transforms, a live **Character Test Sandbox**, a **Game Engine Export Bridge** (`.zip`), and a **Dual-Mode AI Copilot** (26 automation commands via In-App Gemini API or Cloud MCP Bridge for Gemini Web Developer Mode).
 
 > Last reviewed: December 19, 2026
 
-![Pixelforge Studio Workspace with Select & Transform Tools](docs/screenshots/editor-workspace.png)
+![Voksa Pixel Workspace with Select & Transform Tools](docs/screenshots/editor-workspace.png)
 
 ---
 
@@ -64,7 +64,7 @@ Open **New** in the top header to start a project, or click **Resize** (or the b
 
 ## Tools, Precision Transforms & Shortcuts
 
-Pixelforge Studio pairs classic pixel drawing tools with **Illustrator / CorelDRAW-inspired precision controls**:
+Voksa Pixel pairs classic pixel drawing tools with **Illustrator / CorelDRAW-inspired precision controls**:
 
 - **Select & Free-Transform (`M`):**
   - Drag to create a rectangular marquee selection, drag inside to move, or drag any of the **8 bounding-box handles** (4 corners + 4 edges) to scale in real time using crisp nearest-neighbor resampling (zero blur).
@@ -147,21 +147,21 @@ Click **Export** in the top-right header:
 
 ## AI Copilot & MCP Bridge Setup Guide
 
-Pixelforge Studio supports **two completely separate AI workflows**. Open **AI Settings** in the top header to choose the one that fits you best:
+Voksa Pixel supports **two completely separate AI workflows**. Open **AI Settings** in the top header to choose the one that fits you best:
 
 ![AI Copilot Settings — Cloud MCP Bridge Configuration](docs/screenshots/ai-settings.png)
 
 | Feature | Mode A — In-App Gemini API | Mode B — MCP Bridge (Gemini Web) |
 | :--- | :--- | :--- |
-| **Where you type prompts** | Directly inside Pixelforge's right-hand **AI Copilot** sidebar | Inside **Gemini Web (`gemini.google.com`)** Developer Mode |
+| **Where you type prompts** | Directly inside Voksa Pixel's right-hand **AI Copilot** sidebar | Inside **Gemini Web (`gemini.google.com`)** Developer Mode |
 | **Quota used** | Google AI Studio API key (free tier or paid API) | Your **Gemini Web Pro / Neon** subscription quota |
 | **Backend required?** | **None** (browser calls Google API directly) | Your own private **Cloudflare Worker** (`cf-worker/`, free tier) or local `mcp-server/` |
-| **Best workflow** | Single-tab quick edits & prototyping | Split-screen: Pixelforge on the left, Gemini Web on the right |
+| **Best workflow** | Single-tab quick edits & prototyping | Split-screen: Voksa Pixel on the left, Gemini Web on the right |
 
 ### Mode A — In-App Gemini API (Fastest Setup, Zero Backend)
 
 1. Go to [Google AI Studio](https://aistudio.google.com/apikey), sign in, and click **Create API key** (no billing account required for the free tier).
-2. In Pixelforge Studio, open **AI Settings → In-App Gemini API**.
+2. In Voksa Pixel, open **AI Settings → In-App Gemini API**.
 3. Paste your API key, pick a model (`gemini-4-hydrogen`, `gemini-3.8-flash`, `gemini-3.5-flash-lite`, `gemini-4-neon`, `gemini-4-carbon`, or enter any **Custom Model ID**), choose a **Thinking Level** (`low`, `medium`, `high`), and click **Test Connection**.
 4. Close settings and type prompts in the right-hand **AI Copilot** panel (`Ctrl+Enter` to send), or click a quick-action chip.
    - **Tips:** Start with `16×16` or `32×32` canvases for sharp silhouettes; toggle **Auto-Attach Canvas Preview** off on blank canvases to save rate limits; combine multiple edits (layers, frames, tags) into one prompt so everything commits as a single `Ctrl+Z` undo step.
@@ -171,19 +171,25 @@ Pixelforge Studio supports **two completely separate AI workflows**. Open **AI S
 If you want to draw using your **Gemini Web** quota without ever opening VS Code or a local terminal:
 
 1. **Deploy your own private Cloudflare Worker** from `cf-worker/` (see [Self-Hosting](#self-hosting-netlify--cloudflare-workers--0-free-plan) below) and set your private `MCP_AUTH_TOKEN` secret on Cloudflare.
-2. Open Pixelforge Studio → **AI Settings → MCP Bridge (Gemini Web)**:
-   - **Cloud Worker / WebSocket Bridge URL:** paste your Worker URL (e.g. `https://pixelforge-mcp-bridge.<your-subdomain>.workers.dev` — automatically converted to `wss://.../ws`).
+2. Open Voksa Pixel → **AI Settings → MCP Bridge (Gemini Web)**:
+   - **Cloud Worker / WebSocket Bridge URL:** paste your Worker URL (e.g. `https://<your-worker>.<your-subdomain>.workers.dev` — automatically converted to `wss://.../ws`).
    - **Bridge Secret Token:** paste the exact `MCP_AUTH_TOKEN` value you configured on Cloudflare.
    - **Session ID:** keep `default` (or use a custom string to isolate multiple tabs).
    - Click **Connect** until the indicator turns green (**`Connected`**).
 3. Click **Copy URL** next to **Gemini Web MCP Endpoint URL**.
 4. Open **Gemini Web (`gemini.google.com`)**:
    - Make sure native **Images** mode is turned **OFF** so Gemini calls your MCP tool instead of generating a raster image.
-   - Open **Choose an app → + Create new** (manage existing apps under **Settings → Personal Intelligence → Connectors → Custom apps**), paste the copied URL, give it a name (e.g. `Pixelforge Studio MCP`), and save.
+   - Open **Choose an app → + Create new** (manage existing apps under **Settings → Personal Intelligence → Connectors → Custom apps**), paste the copied URL, give it a name (e.g. `Voksa Pixel MCP`), and save.
 5. Prompt Gemini Web by explicitly mentioning your app and tools:
    ```text
-   @Pixelforge Studio MCP call get_canvas_state, then use execute_canvas_commands (DRAW_RECT for background and DRAW_MATRIX for sprites) to draw a 16x16 knight character on a new layer.
+   @Voksa Pixel MCP call get_canvas_state, then use execute_canvas_commands (CREATE_LAYER, DRAW_RECT, DRAW_MATRIX, APPLY_OUTLINE, DUPLICATE_FRAME, TRANSFORM_CEL, CREATE_FRAME_TAG) to create an animated 32x32 knight with idle and walk tags.
    ```
+
+**Supported AI Automation Capabilities (26 Commands):**
+- **Multi-Frame Inspection:** `get_canvas_state` accepts optional `frameIndex` or `frameIndices` (up to 8 frames) so the AI can visually review entire animation cycles.
+- **Drawing & Shapes:** `DRAW_MATRIX`, `DRAW_RECT`, `DRAW_ELLIPSE`, `DRAW_LINE`, `DRAW_PIXELS`, `FILL_AREA`, `CLEAR_CEL`.
+- **Automation & Transform:** `APPLY_OUTLINE` (1px sprite outline), `REPLACE_COLOR` (single-cel or cross-frame recolor), `TRANSFORM_CEL` (shift, flip, rotate, nearest-neighbor scale, align whole sprite or sub-region), `COPY_CEL` (copy or merge across layers/frames).
+- **Structure & Metadata:** `CREATE_LAYER`, `UPDATE_LAYER`, `REORDER_LAYER`, `DELETE_LAYER`, `ADD_FRAME`, `DUPLICATE_FRAME`, `DELETE_FRAME`, `UPDATE_FRAME`, `CREATE_FRAME_TAG`, `UPDATE_FRAME_TAG`, `DELETE_FRAME_TAG`, `RESIZE_CANVAS`, `SET_PALETTE`, `UPDATE_PROJECT_META` (name/FPS), `SET_ACTIVE_VIEW`.
 
 > **Optional Local Bridge (`mcp-server/`):** If you prefer running the Node.js Express + WebSocket bridge locally instead of Cloudflare Workers, see [mcp-server/README.md](mcp-server/README.md).
 
@@ -213,7 +219,7 @@ Both services offer free tiers with **no credit card required** and **zero cold 
    - **Key:** `MCP_AUTH_TOKEN`
    - **Value:** any strong random secret string (24–32 characters; save it in your personal password manager)
    - Check **Secret** ✓ → click **Add variable and deploy**.
-6. Verify by visiting `https://pixelforge-mcp-bridge.<your-subdomain>.workers.dev/health` — it should return `{"ok":true,"service":"pixelforge-mcp-worker","authConfigured":true}`.
+6. Verify by visiting `https://<your-worker>.<your-subdomain>.workers.dev/health` — it should return `{"ok":true,"service":"voksa-pixel-mcp-worker","authConfigured":true}`.
 
 > You can also deploy `cf-worker/` via CLI (`cd cf-worker && npm install && npx wrangler login && npm run deploy && npx wrangler secret put MCP_AUTH_TOKEN`). See [cf-worker/README.md](cf-worker/README.md) for details.
 
@@ -221,7 +227,7 @@ Both services offer free tiers with **no credit card required** and **zero cold 
 
 ## Privacy & Security
 
-Pixelforge Studio is designed so **neither the repository author's data nor any visitor's data can leak**:
+Voksa Pixel is designed so **neither the repository author's data nor any visitor's data can leak**:
 
 - **Zero hardcoded secrets or personal URLs:** The source code contains no API keys, no `MCP_AUTH_TOKEN`, no personal worker subdomains, and no `.env`/`.dev.vars` files (all secret files are blocked in [.gitignore](.gitignore)).
 - **100% client-side storage:** Your canvas autosaves, custom palettes, Gemini API key, Worker URL, and Bridge Secret Token are stored strictly in **your own browser's `localStorage`**. Opening a hosted site on Netlify never shares your art or credentials with the site owner or other visitors.
@@ -234,7 +240,7 @@ Pixelforge Studio is designed so **neither the repository author's data nor any 
 ## Project Architecture
 
 ```text
-PixelArtGenerator/
+voksa-pixel/
 ├── public/                 # App favicons (animated pixel sprite GIF + PNG fallback)
 ├── src/
 │   ├── components/         # UI panels & modals (CanvasViewport, Toolbar, ToolPropertiesPanel, TimelinePanel, LayerPanel, PalettePanel, AICopilotPanel, CharacterSandboxModal, etc.)

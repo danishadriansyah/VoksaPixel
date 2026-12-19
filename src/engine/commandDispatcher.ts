@@ -9,7 +9,16 @@ import type {
   PixelColor,
   Project,
 } from '../types/editor';
-import { computeFloodFillIndices, normalizeColor } from './pixelMath';
+import {
+  bresenhamLine,
+  computeFloodFillIndices,
+  ellipsePixels,
+  extractPixelBuffer,
+  flipPixelBuffer,
+  normalizeColor,
+  rotatePixelBuffer90,
+  scalePixelBufferNearest,
+} from './pixelMath';
 
 let idCounter = 0;
 
@@ -84,6 +93,36 @@ export interface CommandExecutionResult {
   createdLayerId?: string;
   createdFrameIndex?: number;
   createdTagId?: string;
+  activeLayerIdOverride?: string;
+  activeFrameIndexOverride?: number;
+  fpsOverride?: number;
+}
+
+function findCelContentBounds(cel: Cel): { x: number; y: number; width: number; height: number } | null {
+  let minX = cel.width;
+  let minY = cel.height;
+  let maxX = -1;
+  let maxY = -1;
+
+  for (let y = 0; y < cel.height; y++) {
+    const rowOff = y * cel.width;
+    for (let x = 0; x < cel.width; x++) {
+      if (cel.pixels[rowOff + x] !== null) {
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+      }
+    }
+  }
+
+  if (maxX < minX || maxY < minY) return null;
+  return {
+    x: minX,
+    y: minY,
+    width: maxX - minX + 1,
+    height: maxY - minY + 1,
+  };
 }
 
 function updateLayerCel(
@@ -236,6 +275,371 @@ function applySingleCommand(
         return modified ? next : null;
       });
       return res;
+    }
+
+    case 'DRAW_LINE': {
+      const { width: projW, height: projH } = project;
+      const nextColor = normalizeColor(cmd.color);
+      const pts = bresenhamLine(cmd.x0, cmd.y0, cmd.x1, cmd.y1);
+      const res = updateLayerCel(project, cmd.layerId, cmd.frameIndex, cmd.force, (cel) => {
+        let modified = false;
+        const next = cel.pixels.slice();
+        for (let i = 0; i < pts.length; i++) {
+          const { x, y } = pts[i];
+          if (x < 0 || x >= projW || y < 0 || y >= projH) continue;
+          const idx = y * projW + x;
+          if (next[idx] !== nextColor) {
+            next[idx] = nextColor;
+            modified = true;
+          }
+        }
+        return modified ? next : null;
+      });
+      return res;
+    }
+
+    case 'DRAW_ELLIPSE': {
+      const { width: projW, height: projH } = project;
+      const rx = Math.trunc(cmd.x);
+      const ry = Math.trunc(cmd.y);
+      const rw = Math.trunc(cmd.width);
+      const rh = Math.trunc(cmd.height);
+      if (rw <= 0 || rh <= 0) {
+        return { project, changed: false };
+      }
+      const filled = cmd.filled !== false;
+      const nextColor = normalizeColor(cmd.color);
+      const pts = ellipsePixels(rx, ry, rx + rw - 1, ry + rh - 1, filled);
+      const res = updateLayerCel(project, cmd.layerId, cmd.frameIndex, cmd.force, (cel) => {
+        let modified = false;
+        const next = cel.pixels.slice();
+        for (let i = 0; i < pts.length; i++) {
+          const { x, y } = pts[i];
+          if (x < 0 || x >= projW || y < 0 || y >= projH) continue;
+          const idx = y * projW + x;
+          if (next[idx] !== nextColor) {
+            next[idx] = nextColor;
+            modified = true;
+          }
+        }
+        return modified ? next : null;
+      });
+      return res;
+    }
+
+    case 'APPLY_OUTLINE': {
+      const outlineColor = normalizeColor(cmd.color);
+      if (!outlineColor) return { project, changed: false };
+      const neighbors: Array<[number, number]> = cmd.includeDiagonals
+        ? [
+            [-1, 0],
+            [1, 0],
+            [0, -1],
+            [0, 1],
+            [-1, -1],
+            [1, -1],
+            [-1, 1],
+            [1, 1],
+          ]
+        : [
+            [-1, 0],
+            [1, 0],
+            [0, -1],
+            [0, 1],
+          ];
+
+      const frameIndices = cmd.allFrames
+        ? project.frames.map((_, idx) => idx)
+        : [cmd.frameIndex];
+
+      let current = project;
+      let anyChanged = false;
+
+      for (const fIdx of frameIndices) {
+        const res = updateLayerCel(current, cmd.layerId, fIdx, cmd.force, (cel) => {
+          const { width, height, pixels } = cel;
+          let modified = false;
+          const next = pixels.slice();
+
+          for (let y = 0; y < height; y++) {
+            for (let x = 0; x < width; x++) {
+              const idx = y * width + x;
+              if (pixels[idx] !== null) continue;
+
+              let touchesOpaque = false;
+              for (let n = 0; n < neighbors.length; n++) {
+                const nx = x + neighbors[n][0];
+                const ny = y + neighbors[n][1];
+                if (nx < 0 || nx >= width || ny < 0 || ny >= height) continue;
+                if (pixels[ny * width + nx] !== null) {
+                  touchesOpaque = true;
+                  break;
+                }
+              }
+
+              if (touchesOpaque) {
+                next[idx] = outlineColor;
+                modified = true;
+              }
+            }
+          }
+
+          return modified ? next : null;
+        });
+
+        if (res.changed) {
+          current = res.project;
+          anyChanged = true;
+        }
+      }
+
+      return { project: current, changed: anyChanged };
+    }
+
+    case 'REPLACE_COLOR': {
+      const targetFrom = normalizeColor(cmd.fromColor);
+      const targetTo = normalizeColor(cmd.toColor);
+      if (!targetFrom || targetFrom === targetTo) {
+        return { project, changed: false };
+      }
+
+      const targetLayers =
+        cmd.allLayers || !cmd.layerId
+          ? project.layers
+          : project.layers.filter((l) => l.id === cmd.layerId);
+      const targetFrames =
+        cmd.allFrames || cmd.frameIndex === undefined
+          ? project.frames.map((_, idx) => idx)
+          : [cmd.frameIndex];
+
+      let current = project;
+      let anyChanged = false;
+
+      for (const layer of targetLayers) {
+        for (const fIdx of targetFrames) {
+          const res = updateLayerCel(current, layer.id, fIdx, cmd.force, (cel) => {
+            let modified = false;
+            const next = cel.pixels.slice();
+            for (let i = 0; i < next.length; i++) {
+              if (normalizeColor(next[i]) === targetFrom) {
+                next[i] = targetTo;
+                modified = true;
+              }
+            }
+            return modified ? next : null;
+          });
+          if (res.changed) {
+            current = res.project;
+            anyChanged = true;
+          }
+        }
+      }
+
+      return { project: current, changed: anyChanged };
+    }
+
+    case 'TRANSFORM_CEL': {
+      const frameIndices = cmd.allFrames
+        ? project.frames.map((_, idx) => idx)
+        : [cmd.frameIndex];
+
+      let current = project;
+      let anyChanged = false;
+
+      for (const fIdx of frameIndices) {
+        const res = updateLayerCel(current, cmd.layerId, fIdx, cmd.force, (cel) => {
+          const sourceRect = cmd.region
+            ? {
+                x: Math.trunc(cmd.region.x),
+                y: Math.trunc(cmd.region.y),
+                width: Math.max(1, Math.trunc(cmd.region.width)),
+                height: Math.max(1, Math.trunc(cmd.region.height)),
+              }
+            : findCelContentBounds(cel);
+
+          if (!sourceRect) return null;
+
+          let buf = extractPixelBuffer(cel, sourceRect);
+          if (cmd.flipH) {
+            buf = {
+              ...buf,
+              pixels: flipPixelBuffer(buf.pixels, buf.width, buf.height, 'horizontal'),
+            };
+          }
+          if (cmd.flipV) {
+            buf = {
+              ...buf,
+              pixels: flipPixelBuffer(buf.pixels, buf.width, buf.height, 'vertical'),
+            };
+          }
+          if (cmd.rotate === 'cw') {
+            buf = rotatePixelBuffer90(buf.pixels, buf.width, buf.height, 'cw');
+          } else if (cmd.rotate === 'ccw') {
+            buf = rotatePixelBuffer90(buf.pixels, buf.width, buf.height, 'ccw');
+          } else if (cmd.rotate === '180') {
+            const first = rotatePixelBuffer90(buf.pixels, buf.width, buf.height, 'cw');
+            buf = rotatePixelBuffer90(first.pixels, first.width, first.height, 'cw');
+          }
+
+          const targetW =
+            cmd.scaleWidth !== undefined
+              ? Math.max(1, Math.min(MAX_CANVAS_SIZE, Math.trunc(cmd.scaleWidth)))
+              : buf.width;
+          const targetH =
+            cmd.scaleHeight !== undefined
+              ? Math.max(1, Math.min(MAX_CANVAS_SIZE, Math.trunc(cmd.scaleHeight)))
+              : buf.height;
+
+          if (targetW !== buf.width || targetH !== buf.height) {
+            buf = {
+              width: targetW,
+              height: targetH,
+              pixels: scalePixelBufferNearest(buf.pixels, buf.width, buf.height, targetW, targetH),
+            };
+          }
+
+          let dstX =
+            buf.width !== sourceRect.width
+              ? Math.round(sourceRect.x + (sourceRect.width - buf.width) / 2)
+              : sourceRect.x;
+          let dstY =
+            buf.height !== sourceRect.height
+              ? Math.round(sourceRect.y + (sourceRect.height - buf.height) / 2)
+              : sourceRect.y;
+
+          if (cmd.align) {
+            switch (cmd.align) {
+              case 'left':
+                dstX = 0;
+                break;
+              case 'centerX':
+                dstX = Math.floor((cel.width - buf.width) / 2);
+                break;
+              case 'right':
+                dstX = cel.width - buf.width;
+                break;
+              case 'top':
+                dstY = 0;
+                break;
+              case 'centerY':
+                dstY = Math.floor((cel.height - buf.height) / 2);
+                break;
+              case 'bottom':
+                dstY = cel.height - buf.height;
+                break;
+              case 'centerBoth':
+                dstX = Math.floor((cel.width - buf.width) / 2);
+                dstY = Math.floor((cel.height - buf.height) / 2);
+                break;
+            }
+          }
+
+          dstX += Math.trunc(cmd.shiftX ?? 0);
+          dstY += Math.trunc(cmd.shiftY ?? 0);
+
+          const next = cel.pixels.slice();
+          // Clear original region
+          for (let py = 0; py < sourceRect.height; py++) {
+            const sy = sourceRect.y + py;
+            if (sy < 0 || sy >= cel.height) continue;
+            for (let px = 0; px < sourceRect.width; px++) {
+              const sx = sourceRect.x + px;
+              if (sx < 0 || sx >= cel.width) continue;
+              next[sy * cel.width + sx] = null;
+            }
+          }
+
+          // Composite transformed buffer
+          for (let py = 0; py < buf.height; py++) {
+            const ty = dstY + py;
+            if (ty < 0 || ty >= cel.height) continue;
+            for (let px = 0; px < buf.width; px++) {
+              const tx = dstX + px;
+              if (tx < 0 || tx >= cel.width) continue;
+              const col = buf.pixels[py * buf.width + px];
+              if (col !== null) {
+                next[ty * cel.width + tx] = col;
+              }
+            }
+          }
+
+          let modified = false;
+          for (let i = 0; i < next.length; i++) {
+            if (next[i] !== cel.pixels[i]) {
+              modified = true;
+              break;
+            }
+          }
+
+          return modified ? next : null;
+        });
+
+        if (res.changed) {
+          current = res.project;
+          anyChanged = true;
+        }
+      }
+
+      return { project: current, changed: anyChanged };
+    }
+
+    case 'COPY_CEL': {
+      const srcLayer = project.layers.find((l) => l.id === cmd.fromLayerId);
+      const srcCel = srcLayer?.frames[cmd.fromFrameIndex]?.cel;
+      if (!srcCel) return { project, changed: false };
+
+      const merge = Boolean(cmd.merge);
+      const res = updateLayerCel(project, cmd.toLayerId, cmd.toFrameIndex, cmd.force, (cel) => {
+        let modified = false;
+        const next = cel.pixels.slice();
+        const len = Math.min(next.length, srcCel.pixels.length);
+
+        for (let i = 0; i < len; i++) {
+          const srcCol = srcCel.pixels[i];
+          const desired = merge ? (srcCol !== null ? srcCol : next[i]) : srcCol;
+          if (next[i] !== desired) {
+            next[i] = desired;
+            modified = true;
+          }
+        }
+
+        return modified ? next : null;
+      });
+      return res;
+    }
+
+    case 'UPDATE_PROJECT_META': {
+      const nextName =
+        typeof cmd.name === 'string' && cmd.name.trim().length > 0
+          ? cmd.name.trim()
+          : project.name;
+      const fpsOverride =
+        typeof cmd.fps === 'number' && Number.isFinite(cmd.fps)
+          ? Math.max(1, Math.min(24, Math.round(cmd.fps)))
+          : undefined;
+      const nameChanged = nextName !== project.name;
+      return {
+        project: nameChanged ? { ...project, name: nextName } : project,
+        changed: nameChanged,
+        fpsOverride,
+      };
+    }
+
+    case 'SET_ACTIVE_VIEW': {
+      const validLayerId =
+        cmd.layerId && project.layers.some((l) => l.id === cmd.layerId)
+          ? cmd.layerId
+          : undefined;
+      const validFrameIndex =
+        typeof cmd.frameIndex === 'number' && Number.isFinite(cmd.frameIndex)
+          ? Math.max(0, Math.min(project.frames.length - 1, Math.trunc(cmd.frameIndex)))
+          : undefined;
+      return {
+        project,
+        changed: false,
+        activeLayerIdOverride: validLayerId,
+        activeFrameIndexOverride: validFrameIndex,
+      };
     }
 
     case 'SET_PALETTE': {
@@ -741,6 +1145,9 @@ export function applyCommands(
   let createdLayerId: string | undefined;
   let createdFrameIndex: number | undefined;
   let createdTagId: string | undefined;
+  let activeLayerIdOverride: string | undefined;
+  let activeFrameIndexOverride: number | undefined;
+  let fpsOverride: number | undefined;
 
   for (let i = 0; i < commands.length; i++) {
     const res = applySingleCommand(current, commands[i]);
@@ -751,6 +1158,15 @@ export function applyCommands(
       if (res.createdFrameIndex !== undefined) createdFrameIndex = res.createdFrameIndex;
       if (res.createdTagId) createdTagId = res.createdTagId;
     }
+    if (res.activeLayerIdOverride !== undefined) {
+      activeLayerIdOverride = res.activeLayerIdOverride;
+    }
+    if (res.activeFrameIndexOverride !== undefined) {
+      activeFrameIndexOverride = res.activeFrameIndexOverride;
+    }
+    if (res.fpsOverride !== undefined) {
+      fpsOverride = res.fpsOverride;
+    }
   }
 
   return {
@@ -759,5 +1175,8 @@ export function applyCommands(
     createdLayerId,
     createdFrameIndex,
     createdTagId,
+    activeLayerIdOverride,
+    activeFrameIndexOverride,
+    fpsOverride,
   };
 }

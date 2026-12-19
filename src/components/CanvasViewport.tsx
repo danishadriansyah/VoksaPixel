@@ -735,7 +735,7 @@ export const CanvasViewport: React.FC = () => {
             type="button"
             onClick={() => setShowResizeModal(true)}
             title="Click to Resize Canvas"
-            className="font-mono text-[#dfe3f5] hover:text-white hover:bg-[#272a38] rounded px-1.5 py-0.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5c7cfa]"
+            className="font-mono text-[#dfe3f5] hover:text-white hover:bg-[#272a38] rounded px-1.5 py-0.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c4511a]"
           >
             {project.width} × {project.height} px
           </button>
@@ -753,9 +753,9 @@ export const CanvasViewport: React.FC = () => {
             onClick={toggleOnionSkin}
             aria-pressed={onionSkin}
             title="Toggle Onion Skinning (O)"
-            className={`flex items-center gap-1 rounded px-2 py-0.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5c7cfa] ${
+            className={`flex items-center gap-1 rounded px-2 py-0.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c4511a] ${
               onionSkin
-                ? 'bg-[#5c7cfa]/20 text-[#a5b8ff] border border-[#5c7cfa]/50'
+                ? 'bg-[#c4511a]/20 text-[#f09a56] border border-[#c4511a]/50'
                 : 'hover:bg-[#272a36] text-[#9ca3bc]'
             }`}
           >
@@ -768,9 +768,9 @@ export const CanvasViewport: React.FC = () => {
             onClick={toggleGrid}
             aria-pressed={showGrid}
             title="Toggle 1px Pixel Grid (#)"
-            className={`flex items-center gap-1 rounded px-2 py-0.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5c7cfa] ${
+            className={`flex items-center gap-1 rounded px-2 py-0.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c4511a] ${
               showGrid
-                ? 'bg-[#5c7cfa]/20 text-[#a5b8ff] border border-[#5c7cfa]/50'
+                ? 'bg-[#c4511a]/20 text-[#f09a56] border border-[#c4511a]/50'
                 : 'hover:bg-[#272a36] text-[#9ca3bc]'
             }`}
           >

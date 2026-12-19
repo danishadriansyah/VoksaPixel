@@ -5,12 +5,12 @@ import {
   Check,
   CheckCircle2,
   Copy,
+  Cpu,
   ExternalLink,
   Eye,
   EyeOff,
   Plug,
   Settings,
-  Sparkles,
   Unplug,
   X,
   XCircle,
@@ -19,15 +19,18 @@ import { testGeminiConnection } from '../engine/geminiClient';
 import { mcpBridge } from '../engine/mcpBridge';
 import { useAIStore } from '../store/useAIStore';
 import {
+  buildMcpHttpEndpointUrl,
   GEMINI_MODEL_PRESETS,
+  maskUrlSecrets,
   resolveEffectiveModel,
   type ThinkingLevel,
 } from '../types/ai';
 
 type SettingsTab = 'gemini' | 'mcp' | 'guide';
 
+const CF_DEPLOY_CMD = 'cd cf-worker && npm install && npx wrangler login && npm run deploy';
+const CF_SECRET_CMD = 'cd cf-worker && npx wrangler secret put MCP_AUTH_TOKEN';
 const MCP_START_CMD = 'cd mcp-server && npm install && npm run start';
-const TUNNEL_CMD = 'cloudflared tunnel --url http://localhost:8000';
 
 const TAG_REFERENCE_ROWS = [
   { tag: 'idle', mode: 'Platformer / Top-Down', behavior: 'Default stationary loop (fallback if directional idle missing)' },
@@ -55,6 +58,7 @@ const AISettingsDialog: React.FC = () => {
 
   const [activeTab, setActiveTab] = useState<SettingsTab>(settings.mode);
   const [showKey, setShowKey] = useState(false);
+  const [showMcpToken, setShowMcpToken] = useState(false);
   const [testingKey, setTestingKey] = useState(false);
   const [testResult, setTestResult] = useState<{
     ok: boolean;
@@ -63,6 +67,11 @@ const AISettingsDialog: React.FC = () => {
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
   const effectiveModel = resolveEffectiveModel(settings);
+  const geminiMcpUrl = buildMcpHttpEndpointUrl(
+    settings.mcpWsUrl,
+    settings.mcpAuthToken,
+    settings.mcpSessionId
+  );
 
   const handleTestConnection = async () => {
     setTestingKey(true);
@@ -84,16 +93,16 @@ const AISettingsDialog: React.FC = () => {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-xs p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="ai-settings-title"
     >
-      <div className="w-full max-w-2xl rounded-lg border border-[#34384a] bg-[#1c1e27] shadow-2xl overflow-hidden flex flex-col">
+      <div className="w-full max-w-2xl rounded-lg border border-[#383c4a] bg-[#1c1e27] overflow-hidden flex flex-col">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-[#2a2d3a] bg-[#21242f] px-4 py-3">
           <div className="flex items-center gap-2">
-            <Settings size={16} className="text-[#748ffc]" />
+            <Settings size={16} className="text-[#f09a56]" />
             <h2 id="ai-settings-title" className="text-sm font-semibold text-white">
               AI Copilot Settings
             </h2>
@@ -119,11 +128,11 @@ const AISettingsDialog: React.FC = () => {
               }}
               className={`flex items-center justify-center gap-1.5 rounded-sm py-1.5 px-2 text-xs font-medium transition-colors ${
                 activeTab === 'gemini'
-                  ? 'bg-[#5c7cfa] text-white shadow-xs'
+                  ? 'bg-[#c4511a] text-white shadow-xs'
                   : 'text-[#9aa1ba] hover:text-white'
               }`}
             >
-              <Sparkles size={13} />
+              <Cpu size={13} />
               <span>In-App Gemini API</span>
               {settings.mode === 'gemini' && activeTab !== 'gemini' && (
                 <span className="w-1.5 h-1.5 rounded-full bg-[#20c997]" title="Active mode" />
@@ -138,7 +147,7 @@ const AISettingsDialog: React.FC = () => {
               }}
               className={`flex items-center justify-center gap-1.5 rounded-sm py-1.5 px-2 text-xs font-medium transition-colors ${
                 activeTab === 'mcp'
-                  ? 'bg-[#5c7cfa] text-white shadow-xs'
+                  ? 'bg-[#c4511a] text-white shadow-xs'
                   : 'text-[#9aa1ba] hover:text-white'
               }`}
             >
@@ -154,7 +163,7 @@ const AISettingsDialog: React.FC = () => {
               onClick={() => setActiveTab('guide')}
               className={`flex items-center justify-center gap-1.5 rounded-sm py-1.5 px-2 text-xs font-medium transition-colors ${
                 activeTab === 'guide'
-                  ? 'bg-[#5c7cfa] text-white shadow-xs'
+                  ? 'bg-[#c4511a] text-white shadow-xs'
                   : 'text-[#9aa1ba] hover:text-white'
               }`}
             >
@@ -178,7 +187,7 @@ const AISettingsDialog: React.FC = () => {
                     href="https://aistudio.google.com/apikey"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex items-center gap-1 text-[11px] text-[#91a7ff] hover:underline"
+                    className="flex items-center gap-1 text-[11px] text-[#f09a56] hover:underline"
                   >
                     <span>Get free key from Google AI Studio</span>
                     <ExternalLink size={11} />
@@ -195,7 +204,7 @@ const AISettingsDialog: React.FC = () => {
                     }}
                     placeholder="AIzaSy..."
                     autoComplete="off"
-                    className="flex-1 rounded border border-[#323648] bg-[#13151c] px-3 py-1.5 font-mono text-xs text-white focus:border-[#5c7cfa] focus:outline-none"
+                    className="flex-1 rounded border border-[#323648] bg-[#13151c] px-3 py-1.5 font-mono text-xs text-white focus:border-[#c4511a] focus:outline-none"
                   />
                   <button
                     type="button"
@@ -221,7 +230,7 @@ const AISettingsDialog: React.FC = () => {
                       updateSettings({ modelPreset: e.target.value });
                       setTestResult(null);
                     }}
-                    className="rounded border border-[#323648] bg-[#12141b] px-2.5 py-1.5 text-xs text-white focus:border-[#5c7cfa] focus:outline-none"
+                    className="rounded border border-[#323648] bg-[#12141b] px-2.5 py-1.5 text-xs text-white focus:border-[#c4511a] focus:outline-none"
                   >
                     {GEMINI_MODEL_PRESETS.map((m) => (
                       <option key={m.id} value={m.id}>
@@ -244,10 +253,10 @@ const AISettingsDialog: React.FC = () => {
                       setTestResult(null);
                     }}
                     placeholder="e.g., gemini-3.6-flash"
-                    className="rounded border border-[#323648] bg-[#12141b] px-2.5 py-1.5 font-mono text-xs text-white focus:border-[#5c7cfa] focus:outline-none"
+                    className="rounded border border-[#323648] bg-[#12141b] px-2.5 py-1.5 font-mono text-xs text-white focus:border-[#c4511a] focus:outline-none"
                   />
                   <span className="text-[10px] font-mono text-[#848aa6]">
-                    Effective model: <span className="text-[#a5b8ff]">{effectiveModel}</span>
+                    Effective model: <span className="text-[#f09a56]">{effectiveModel}</span>
                   </span>
                 </div>
 
@@ -266,7 +275,7 @@ const AISettingsDialog: React.FC = () => {
                     onChange={(e) =>
                       updateSettings({ thinkingLevel: e.target.value as ThinkingLevel })
                     }
-                    className="rounded border border-[#323648] bg-[#12141b] px-2.5 py-1 text-xs font-mono text-white focus:border-[#5c7cfa] focus:outline-none"
+                    className="rounded border border-[#323648] bg-[#12141b] px-2.5 py-1 text-xs font-mono text-white focus:border-[#c4511a] focus:outline-none"
                   >
                     <option value="low">low (Fastest)</option>
                     <option value="medium">medium (Balanced)</option>
@@ -289,7 +298,7 @@ const AISettingsDialog: React.FC = () => {
                   onChange={(e) =>
                     updateSettings({ autoAttachCanvas: e.target.checked })
                   }
-                  className="h-4 w-4 accent-[#5c7cfa]"
+                  className="h-4 w-4 accent-[#c4511a]"
                 />
               </label>
 
@@ -299,7 +308,7 @@ const AISettingsDialog: React.FC = () => {
                   type="button"
                   disabled={testingKey}
                   onClick={handleTestConnection}
-                  className="rounded border border-[#44507a] bg-[#242c44] px-3 py-1.5 text-xs font-medium text-[#c5d1ff] hover:bg-[#2f3959] disabled:opacity-50 transition-colors"
+                  className="rounded border border-[#734227] bg-[#2a1f1a] px-3 py-1.5 text-xs font-medium text-[#f7bc86] hover:bg-[#382720] disabled:opacity-50 transition-colors"
                 >
                   {testingKey ? 'Testing...' : 'Test Connection'}
                 </button>
@@ -325,7 +334,7 @@ const AISettingsDialog: React.FC = () => {
               {/* WebSocket Bridge URL */}
               <div className="flex flex-col gap-1.5">
                 <label htmlFor="mcp-ws-url" className="font-medium text-[#cfd4e8]">
-                  WebSocket Bridge URL
+                  Cloud Worker / WebSocket Bridge URL
                 </label>
                 <div className="flex items-center gap-2">
                   <input
@@ -333,8 +342,8 @@ const AISettingsDialog: React.FC = () => {
                     type="text"
                     value={settings.mcpWsUrl}
                     onChange={(e) => updateSettings({ mcpWsUrl: e.target.value })}
-                    placeholder="ws://localhost:8765"
-                    className="flex-1 rounded border border-[#323648] bg-[#13151c] px-3 py-1.5 font-mono text-xs text-white focus:border-[#5c7cfa] focus:outline-none"
+                    placeholder="wss://pixelforge-mcp-bridge.<you>.workers.dev/ws"
+                    className="flex-1 rounded border border-[#323648] bg-[#13151c] px-3 py-1.5 font-mono text-xs text-white focus:border-[#c4511a] focus:outline-none"
                   />
 
                   {mcpStatus === 'connected' || mcpStatus === 'connecting' ? (
@@ -350,13 +359,88 @@ const AISettingsDialog: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => mcpBridge.connect(settings.mcpWsUrl)}
-                      className="flex items-center gap-1.5 rounded bg-[#5c7cfa] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#4c6ef5]"
+                      className="flex items-center gap-1.5 rounded bg-[#c4511a] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#a94314]"
                     >
                       <Plug size={13} />
                       <span>Connect</span>
                     </button>
                   )}
                 </div>
+                <span className="text-[10px] text-[#848aa6]">
+                  Paste your Cloudflare Worker URL (<span className="font-mono">https://...workers.dev</span> auto-converts to <span className="font-mono">wss://.../ws</span>) or local <span className="font-mono">ws://localhost:8765</span>.
+                </span>
+              </div>
+
+              {/* Auth Token + Session ID (Stored only in localStorage) */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 rounded border border-[#2c3040] bg-[#161820] p-3">
+                <div className="sm:col-span-2 flex flex-col gap-1">
+                  <label htmlFor="mcp-auth-token" className="font-medium text-[#cfd4e8]">
+                    Bridge Secret Token (<span className="font-mono text-[#f09a56]">MCP_AUTH_TOKEN</span>)
+                  </label>
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      id="mcp-auth-token"
+                      type={showMcpToken ? 'text' : 'password'}
+                      value={settings.mcpAuthToken}
+                      onChange={(e) => updateSettings({ mcpAuthToken: e.target.value })}
+                      placeholder="Required for Cloudflare Worker cloud bridge"
+                      autoComplete="off"
+                      className="flex-1 rounded border border-[#323648] bg-[#12141b] px-2.5 py-1.5 font-mono text-xs text-white focus:border-[#c4511a] focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowMcpToken((v) => !v)}
+                      title={showMcpToken ? 'Hide Token' : 'Show Token'}
+                      aria-label={showMcpToken ? 'Hide Bridge Secret Token' : 'Show Bridge Secret Token'}
+                      className="rounded border border-[#323648] bg-[#222532] p-1.5 text-[#aeb4cd] hover:text-white"
+                    >
+                      {showMcpToken ? <EyeOff size={14} /> : <Eye size={14} />}
+                    </button>
+                  </div>
+                </div>
+
+                <div className="flex flex-col gap-1">
+                  <label htmlFor="mcp-session-id" className="font-medium text-[#cfd4e8]">
+                    Session ID
+                  </label>
+                  <input
+                    id="mcp-session-id"
+                    type="text"
+                    value={settings.mcpSessionId}
+                    onChange={(e) => updateSettings({ mcpSessionId: e.target.value })}
+                    placeholder="default"
+                    className="rounded border border-[#323648] bg-[#12141b] px-2.5 py-1.5 font-mono text-xs text-white focus:border-[#c4511a] focus:outline-none"
+                  />
+                </div>
+
+                {geminiMcpUrl && (
+                  <div className="sm:col-span-3 flex flex-col gap-1 pt-2 border-t border-[#252836]">
+                    <span className="text-[10px] text-[#9ca3bc]">
+                      Ready-to-paste <strong>Gemini Web MCP Endpoint URL</strong> (paste into Gemini Web → Choose an app → + Create new):
+                    </span>
+                    <div className="flex items-center justify-between gap-2 rounded border border-[#272b3a] bg-[#0e1016] px-2.5 py-1.5 font-mono text-[11px] text-[#63e6be]">
+                      <span className="truncate">{maskUrlSecrets(geminiMcpUrl)}</span>
+                      <button
+                        type="button"
+                        onClick={() => copyCommand('gemini-mcp-url', geminiMcpUrl)}
+                        title="Copy full Gemini Web MCP URL (includes token)"
+                        className="shrink-0 flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] text-[#dfe3f5] bg-[#212534] hover:bg-[#2c3144]"
+                      >
+                        {copiedId === 'gemini-mcp-url' ? (
+                          <>
+                            <Check size={11} className="text-[#20c997]" />
+                            <span className="text-[#63e6be]">Copied</span>
+                          </>
+                        ) : (
+                          <>
+                            <Copy size={11} />
+                            <span>Copy URL</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* Status & Auto-Reconnect */}
@@ -376,7 +460,7 @@ const AISettingsDialog: React.FC = () => {
                   <div>
                     <div className="font-medium text-white capitalize">{mcpStatus}</div>
                     {mcpStatusDetail && (
-                      <div className="text-[10px] text-[#848aa6] truncate max-w-64">
+                      <div className="text-[10px] text-[#848aa6] truncate max-w-80">
                         {mcpStatusDetail}
                       </div>
                     )}
@@ -390,7 +474,7 @@ const AISettingsDialog: React.FC = () => {
                     onChange={(e) =>
                       updateSettings({ mcpAutoReconnect: e.target.checked })
                     }
-                    className="accent-[#5c7cfa]"
+                    className="accent-[#c4511a]"
                   />
                   <span>Auto-Reconnect</span>
                 </label>
@@ -399,37 +483,37 @@ const AISettingsDialog: React.FC = () => {
               {/* Quick Copy Command Box */}
               <div className="flex flex-col gap-2 rounded border border-[#2c3040] bg-[#14161d] p-3">
                 <span className="text-[11px] font-semibold uppercase tracking-wider text-[#9ca3bc]">
-                  Quick Start Terminal Commands
+                  Cloudflare Workers One-Time Deploy ($0 Free Plan)
                 </span>
 
                 <div className="flex flex-col gap-1">
                   <span className="text-[10px] text-[#848aa6]">
-                    1. Start Local MCP Bridge Server (WS :8765 + HTTP MCP :8000/mcp):
+                    1. Deploy your private MCP Bridge Worker (Durable Objects SQLite):
                   </span>
-                  <div className="flex items-center justify-between gap-2 rounded border border-[#272b3a] bg-[#0e1016] px-2.5 py-1.5 font-mono text-[11px] text-[#a5b8ff]">
-                    <span className="truncate">{MCP_START_CMD}</span>
+                  <div className="flex items-center justify-between gap-2 rounded border border-[#272b3a] bg-[#0e1016] px-2.5 py-1.5 font-mono text-[11px] text-[#f09a56]">
+                    <span className="truncate">{CF_DEPLOY_CMD}</span>
                     <button
                       type="button"
-                      onClick={() => copyCommand('mcp', MCP_START_CMD)}
+                      onClick={() => copyCommand('cf-deploy', CF_DEPLOY_CMD)}
                       className="shrink-0 rounded p-1 text-[#9ca3bc] hover:bg-[#232736] hover:text-white"
                     >
-                      {copiedId === 'mcp' ? <Check size={12} className="text-[#20c997]" /> : <Copy size={12} />}
+                      {copiedId === 'cf-deploy' ? <Check size={12} className="text-[#20c997]" /> : <Copy size={12} />}
                     </button>
                   </div>
                 </div>
 
                 <div className="flex flex-col gap-1">
                   <span className="text-[10px] text-[#848aa6]">
-                    2. Expose via Cloudflare Tunnel for Gemini Web Developer Mode:
+                    2. Set your private secret token on Cloudflare (never pushed to Git):
                   </span>
                   <div className="flex items-center justify-between gap-2 rounded border border-[#272b3a] bg-[#0e1016] px-2.5 py-1.5 font-mono text-[11px] text-[#63e6be]">
-                    <span className="truncate">{TUNNEL_CMD}</span>
+                    <span className="truncate">{CF_SECRET_CMD}</span>
                     <button
                       type="button"
-                      onClick={() => copyCommand('tunnel', TUNNEL_CMD)}
+                      onClick={() => copyCommand('cf-secret', CF_SECRET_CMD)}
                       className="shrink-0 rounded p-1 text-[#9ca3bc] hover:bg-[#232736] hover:text-white"
                     >
-                      {copiedId === 'tunnel' ? <Check size={12} className="text-[#20c997]" /> : <Copy size={12} />}
+                      {copiedId === 'cf-secret' ? <Check size={12} className="text-[#20c997]" /> : <Copy size={12} />}
                     </button>
                   </div>
                 </div>
@@ -449,7 +533,7 @@ const AISettingsDialog: React.FC = () => {
                     href="https://aistudio.google.com/apikey"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex items-center gap-1 text-[11px] text-[#91a7ff] hover:underline"
+                    className="flex items-center gap-1 text-[11px] text-[#f09a56] hover:underline"
                   >
                     <span>aistudio.google.com</span>
                     <ExternalLink size={11} />
@@ -460,7 +544,7 @@ const AISettingsDialog: React.FC = () => {
                     Visit <span className="font-mono text-[#dfe3f5]">aistudio.google.com</span>, sign in with Google, and click <strong>Create API key</strong> (no billing account required for the free tier).
                   </li>
                   <li>
-                    Copy the key (<span className="font-mono text-[#a5b8ff]">AIzaSy...</span>), paste it in the <strong>In-App Gemini API</strong> tab, and click <strong>Test Connection</strong>.
+                    Copy the key (<span className="font-mono text-[#f09a56]">AIzaSy...</span>), paste it in the <strong>In-App Gemini API</strong> tab, and click <strong>Test Connection</strong>.
                   </li>
                   <li>
                     <strong>Rate-limit tips:</strong> Start with <span className="font-mono text-white">16×16</span> or <span className="font-mono text-white">32×32</span> canvases for crisp sprites and compact JSON. Turn <strong>Auto-Attach Canvas Preview</strong> OFF when prompting on a blank canvas to avoid sending empty PNG payloads.
@@ -468,53 +552,50 @@ const AISettingsDialog: React.FC = () => {
                 </ol>
               </section>
 
-              {/* 2. MCP Bridge Setup */}
+              {/* 2. Cloud MCP Bridge Setup */}
               <section className="rounded border border-[#2c3040] bg-[#161820] p-3 flex flex-col gap-2">
                 <h3 className="text-xs font-semibold text-white">
-                  2. MCP Bridge Setup (Gemini Web Developer Mode)
+                  2. Cloud MCP Bridge Setup (Cloudflare Workers — Zero Local Terminal)
                 </h3>
                 <ol className="list-decimal list-inside space-y-1.5 text-[11px] text-[#b8bfd6] leading-relaxed">
                   <li>
-                    Start the local MCP + WebSocket server:
-                    <div className="mt-1 flex items-center justify-between gap-2 rounded border border-[#272b3a] bg-[#0e1016] px-2.5 py-1 font-mono text-[10px] text-[#a5b8ff]">
-                      <span className="truncate">{MCP_START_CMD}</span>
+                    Deploy your own private Worker from <span className="font-mono text-white">cf-worker/</span> (free plan, no credit card, 0s cold start):
+                    <div className="mt-1 flex items-center justify-between gap-2 rounded border border-[#272b3a] bg-[#0e1016] px-2.5 py-1 font-mono text-[10px] text-[#f09a56]">
+                      <span className="truncate">{CF_DEPLOY_CMD}</span>
                       <button
                         type="button"
-                        onClick={() => copyCommand('guide-mcp', MCP_START_CMD)}
+                        onClick={() => copyCommand('guide-cf', CF_DEPLOY_CMD)}
                         className="shrink-0 rounded p-0.5 text-[#9ca3bc] hover:text-white"
                       >
-                        {copiedId === 'guide-mcp' ? <Check size={11} className="text-[#20c997]" /> : <Copy size={11} />}
+                        {copiedId === 'guide-cf' ? <Check size={11} className="text-[#20c997]" /> : <Copy size={11} />}
                       </button>
                     </div>
                   </li>
                   <li>
-                    Switch to the <strong>MCP Bridge</strong> tab above and connect to <span className="font-mono text-white">ws://localhost:8765</span>.
-                  </li>
-                  <li>
-                    Expose port <span className="font-mono text-white">8000</span> via Cloudflare Tunnel:
+                    Store your private secret token on Cloudflare (never committed to Git):
                     <div className="mt-1 flex items-center justify-between gap-2 rounded border border-[#272b3a] bg-[#0e1016] px-2.5 py-1 font-mono text-[10px] text-[#63e6be]">
-                      <span className="truncate">{TUNNEL_CMD}</span>
+                      <span className="truncate">{CF_SECRET_CMD}</span>
                       <button
                         type="button"
-                        onClick={() => copyCommand('guide-tunnel', TUNNEL_CMD)}
+                        onClick={() => copyCommand('guide-secret', CF_SECRET_CMD)}
                         className="shrink-0 rounded p-0.5 text-[#9ca3bc] hover:text-white"
                       >
-                        {copiedId === 'guide-tunnel' ? <Check size={11} className="text-[#20c997]" /> : <Copy size={11} />}
+                        {copiedId === 'guide-secret' ? <Check size={11} className="text-[#20c997]" /> : <Copy size={11} />}
                       </button>
                     </div>
                   </li>
                   <li>
-                    Copy the generated <span className="font-mono text-white">https://...trycloudflare.com</span> URL and append <span className="font-mono text-[#63e6be]">/mcp</span> (e.g. <span className="font-mono text-[#cfd4e8]">https://abc-xyz.trycloudflare.com/mcp</span>).
+                    In the <strong>MCP Bridge</strong> tab above, paste your Worker URL (<span className="font-mono text-white">https://...workers.dev</span>), enter your <span className="font-mono text-white">MCP_AUTH_TOKEN</span>, and click <strong>Connect</strong>.
                   </li>
                   <li>
-                    In Gemini Web Developer Mode, open <strong>Choose an app &gt; + Create new</strong> and register that <span className="font-mono text-[#63e6be]">/mcp</span> endpoint URL.
+                    Click <strong>Copy URL</strong> on the generated <strong>Gemini Web MCP Endpoint URL</strong>, then paste it into Gemini Web Developer Mode under <strong>Choose an app &gt; + Create new</strong>.
                   </li>
                 </ol>
 
                 <div className="flex items-start gap-2 rounded border border-[#f59f00]/40 bg-[#251f14] px-2.5 py-2 text-[11px] text-[#ffd43b]">
                   <AlertCircle size={14} className="shrink-0 mt-0.5" />
                   <span>
-                    <strong>Note:</strong> Quick <span className="font-mono">trycloudflare.com</span> URLs change every time <span className="font-mono">cloudflared</span> restarts — update the app URL in Gemini Web if you restart the tunnel.
+                    <strong>Local fallback:</strong> You can still run <span className="font-mono">{MCP_START_CMD}</span> locally and connect to <span className="font-mono">ws://localhost:8765</span> with an empty token.
                   </span>
                 </div>
               </section>
@@ -540,7 +621,7 @@ const AISettingsDialog: React.FC = () => {
                     <tbody className="divide-y divide-[#222534] text-[#cfd4e8]">
                       {TAG_REFERENCE_ROWS.map((row) => (
                         <tr key={row.tag} className="bg-[#14161e]">
-                          <td className="px-2.5 py-1 font-mono text-[#a5b8ff]">{row.tag}</td>
+                          <td className="px-2.5 py-1 font-mono text-[#f09a56]">{row.tag}</td>
                           <td className="px-2.5 py-1 text-[#9ca3bc] whitespace-nowrap">{row.mode}</td>
                           <td className="px-2.5 py-1">{row.behavior}</td>
                         </tr>
@@ -557,7 +638,7 @@ const AISettingsDialog: React.FC = () => {
           <button
             type="button"
             onClick={() => setShowModal(false)}
-            className="rounded bg-[#5c7cfa] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#4c6ef5] transition-colors"
+            className="rounded bg-[#c4511a] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#a94314] transition-colors"
           >
             Done
           </button>

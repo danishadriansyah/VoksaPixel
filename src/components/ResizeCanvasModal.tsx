@@ -57,15 +57,15 @@ const ResizeCanvasDialog: React.FC = () => {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-xs p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="resize-canvas-title"
     >
-      <div className="w-full max-w-xl rounded-lg border border-[#34384a] bg-[#1c1e27] shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+      <div className="w-full max-w-xl rounded-lg border border-[#383c4a] bg-[#1c1e27] overflow-hidden flex flex-col max-h-[90vh]">
         <div className="flex items-center justify-between border-b border-[#2a2d3a] px-4 py-3 bg-[#21242f]">
           <div className="flex items-center gap-2">
-            <Maximize2 size={15} className="text-[#748ffc]" />
+            <Maximize2 size={15} className="text-[#f09a56]" />
             <h2 id="resize-canvas-title" className="text-sm font-semibold text-white">
               Resize Canvas
             </h2>
@@ -77,7 +77,7 @@ const ResizeCanvasDialog: React.FC = () => {
             type="button"
             onClick={() => setShowResizeModal(false)}
             aria-label="Close Resize Dialog"
-            className="rounded p-1 text-[#9ca3bc] hover:bg-[#2d3140] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5c7cfa]"
+            className="rounded p-1 text-[#9ca3bc] hover:bg-[#2d3140] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c4511a]"
           >
             <X size={15} />
           </button>
@@ -104,7 +104,7 @@ const ResizeCanvasDialog: React.FC = () => {
                         }}
                         className={`rounded border px-2 py-1 text-[11px] font-mono transition-colors ${
                           selected
-                            ? 'border-[#5c7cfa] bg-[#5c7cfa]/25 text-white'
+                            ? 'border-[#c4511a] bg-[#c4511a]/25 text-white'
                             : 'border-[#2f3344] bg-[#161820] text-[#cfd4e8] hover:border-[#49506b]'
                         }`}
                       >
@@ -129,7 +129,7 @@ const ResizeCanvasDialog: React.FC = () => {
                 max={MAX_CANVAS_SIZE}
                 value={width}
                 onChange={(e) => handleWidthChange(Number(e.target.value))}
-                className="rounded border border-[#34394d] bg-[#11131a] px-3 py-1.5 text-sm font-mono text-white focus:border-[#5c7cfa] focus:outline-none"
+                className="rounded border border-[#34394d] bg-[#11131a] px-3 py-1.5 text-sm font-mono text-white focus:border-[#c4511a] focus:outline-none"
               />
             </div>
 
@@ -145,7 +145,7 @@ const ResizeCanvasDialog: React.FC = () => {
               title={lockAspect ? 'Unlock Aspect Ratio' : 'Lock Aspect Ratio'}
               className={`mb-0.5 flex items-center gap-1 rounded border px-2.5 py-2 text-[11px] font-medium transition-colors ${
                 lockAspect
-                  ? 'border-[#5c7cfa] bg-[#5c7cfa]/20 text-[#a5b8ff]'
+                  ? 'border-[#c4511a] bg-[#c4511a]/20 text-[#f09a56]'
                   : 'border-[#34394d] bg-[#1c1f2b] text-[#9ca3bc] hover:text-white'
               }`}
             >
@@ -163,7 +163,7 @@ const ResizeCanvasDialog: React.FC = () => {
                 max={MAX_CANVAS_SIZE}
                 value={height}
                 onChange={(e) => handleHeightChange(Number(e.target.value))}
-                className="rounded border border-[#34394d] bg-[#11131a] px-3 py-1.5 text-sm font-mono text-white focus:border-[#5c7cfa] focus:outline-none"
+                className="rounded border border-[#34394d] bg-[#11131a] px-3 py-1.5 text-sm font-mono text-white focus:border-[#c4511a] focus:outline-none"
               />
             </div>
           </div>
@@ -178,7 +178,7 @@ const ResizeCanvasDialog: React.FC = () => {
                   onClick={() => setAnchor(a)}
                   className={`px-2.5 py-1 text-[11px] capitalize transition-colors ${
                     anchor === a
-                      ? 'bg-[#5c7cfa] text-white font-semibold'
+                      ? 'bg-[#c4511a] text-white font-semibold'
                       : 'bg-[#12141b] text-[#9aa1ba] hover:text-white'
                   }`}
                 >
@@ -198,7 +198,7 @@ const ResizeCanvasDialog: React.FC = () => {
             </button>
             <button
               type="submit"
-              className="rounded bg-[#5c7cfa] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#4c6ef5]"
+              className="rounded bg-[#c4511a] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#a94314]"
             >
               Apply Resize
             </button>

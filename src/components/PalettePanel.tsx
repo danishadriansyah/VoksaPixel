@@ -77,7 +77,7 @@ export const PalettePanel: React.FC = () => {
             aria-label="Palette Preset"
             value={palettePresetId}
             onChange={(e) => applyPalettePreset(e.target.value)}
-            className="max-w-28 rounded border border-[#34394d] bg-[#222531] px-1.5 py-0.5 text-[11px] text-[#dfe3f2] focus:border-[#5c7cfa] focus:outline-none"
+            className="max-w-28 rounded border border-[#34394d] bg-[#222531] px-1.5 py-0.5 text-[11px] text-[#dfe3f2] focus:border-[#c4511a] focus:outline-none"
           >
             <optgroup label="Built-In">
               {PALETTE_PRESETS.map((preset) => (
@@ -102,7 +102,7 @@ export const PalettePanel: React.FC = () => {
             onClick={() => setShowPaletteManager(true)}
             title="Manage Custom Palettes (New, Clone, Reorder, Import/Export .hex/.gpl)"
             aria-label="Open Palette Manager"
-            className="rounded border border-[#34394d] bg-[#222531] p-1 text-[#aeb4cd] hover:bg-[#2d3142] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5c7cfa] transition-colors"
+            className="rounded border border-[#34394d] bg-[#222531] p-1 text-[#aeb4cd] hover:bg-[#2d3142] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c4511a] transition-colors"
           >
             <SlidersHorizontal size={12} />
           </button>
@@ -157,7 +157,7 @@ export const PalettePanel: React.FC = () => {
                     isPrimary
                       ? 'border-white ring-1 ring-white/70 z-10'
                       : isSecondary
-                      ? 'border-[#91a7ff] ring-1 ring-[#91a7ff]/50'
+                      ? 'border-[#f09a56] ring-1 ring-[#f09a56]/50'
                       : 'border-black/40'
                   }`}
                   style={{ backgroundColor: color }}
@@ -216,7 +216,7 @@ export const PalettePanel: React.FC = () => {
               if (e.key === 'Enter') handleHexBlur();
             }}
             maxLength={7}
-            className="flex-1 min-w-0 rounded border border-[#323647] bg-[#21242f] px-2 py-1 text-xs font-mono uppercase text-[#edf0fa] focus:border-[#5c7cfa] focus:outline-none"
+            className="flex-1 min-w-0 rounded border border-[#323647] bg-[#21242f] px-2 py-1 text-xs font-mono uppercase text-[#edf0fa] focus:border-[#c4511a] focus:outline-none"
           />
         </div>
 

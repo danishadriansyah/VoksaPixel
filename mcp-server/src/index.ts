@@ -151,6 +151,19 @@ const DrawMatrixSchema = z.object({
   force: z.boolean().optional(),
 });
 
+const DrawRectSchema = z.object({
+  type: z.literal('DRAW_RECT'),
+  layerId: z.string(),
+  frameIndex: z.number().int().min(0),
+  x: z.number().int(),
+  y: z.number().int(),
+  width: z.number().int().min(1),
+  height: z.number().int().min(1),
+  color: z.string().nullable(),
+  filled: z.boolean().optional(),
+  force: z.boolean().optional(),
+});
+
 const FillAreaSchema = z.object({
   type: z.literal('FILL_AREA'),
   layerId: z.string(),
@@ -214,6 +227,22 @@ const DeleteFrameSchema = z.object({
   frameIndex: z.number().int().min(0),
 });
 
+const UpdateFrameSchema = z.object({
+  type: z.literal('UPDATE_FRAME'),
+  frameIndex: z.number().int().min(0),
+  patch: z.object({
+    enabled: z.boolean().optional(),
+    durationMs: z.number().int().min(10).optional(),
+  }),
+});
+
+const ResizeCanvasSchema = z.object({
+  type: z.literal('RESIZE_CANVAS'),
+  width: z.number().int().min(1).max(512),
+  height: z.number().int().min(1).max(512),
+  anchor: z.enum(['top-left', 'center']).optional(),
+});
+
 const CreateFrameTagSchema = z.object({
   type: z.literal('CREATE_FRAME_TAG'),
   tagId: z.string().optional(),
@@ -247,6 +276,7 @@ const SetPaletteSchema = z.object({
 
 const CanvasCommandSchema = z.discriminatedUnion('type', [
   DrawMatrixSchema,
+  DrawRectSchema,
   DrawPixelsSchema,
   FillAreaSchema,
   ClearCelSchema,
@@ -257,6 +287,8 @@ const CanvasCommandSchema = z.discriminatedUnion('type', [
   AddFrameSchema,
   DuplicateFrameSchema,
   DeleteFrameSchema,
+  UpdateFrameSchema,
+  ResizeCanvasSchema,
   CreateFrameTagSchema,
   UpdateFrameTagSchema,
   DeleteFrameTagSchema,
@@ -306,7 +338,7 @@ function createMcpServer(): McpServer {
     {
       title: 'Execute Canvas Commands',
       description:
-        'Executes an ordered batch of CanvasCommand mutations (DRAW_MATRIX, DRAW_PIXELS, FILL_AREA, CLEAR_CEL, CREATE_LAYER, ADD_FRAME, DUPLICATE_FRAME, CREATE_FRAME_TAG, SET_PALETTE, etc.) on the live browser pixel canvas as a single undoable step.',
+        'Executes an ordered batch of CanvasCommand mutations (DRAW_MATRIX, DRAW_RECT, DRAW_PIXELS, FILL_AREA, CLEAR_CEL, CREATE_LAYER, ADD_FRAME, DUPLICATE_FRAME, UPDATE_FRAME, RESIZE_CANVAS, CREATE_FRAME_TAG, SET_PALETTE, etc.) on the live browser pixel canvas as a single undoable step.',
       inputSchema: {
         summary: z
           .string()

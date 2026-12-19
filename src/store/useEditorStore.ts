@@ -362,6 +362,11 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       previous.palette && previous.palette.length > 0
         ? previous.palette
         : state.paletteColors;
+    const restoredPresetId = matchPalettePresetId(
+      restoredPalette,
+      state.customPalettes,
+      state.palettePresetId
+    );
 
     saveProjectToStorage(previous);
 
@@ -378,6 +383,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
           ? state.activeTagLoopId
           : null,
       paletteColors: restoredPalette,
+      palettePresetId: restoredPresetId,
       strokePreview: null,
     });
   },
@@ -405,6 +411,11 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       next.palette && next.palette.length > 0
         ? next.palette
         : state.paletteColors;
+    const restoredPresetId = matchPalettePresetId(
+      restoredPalette,
+      state.customPalettes,
+      state.palettePresetId
+    );
 
     saveProjectToStorage(next);
 
@@ -421,6 +432,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
           ? state.activeTagLoopId
           : null,
       paletteColors: restoredPalette,
+      palettePresetId: restoredPresetId,
       strokePreview: null,
     });
   },
@@ -463,7 +475,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       activeFrameIndex: 0,
       activeTagLoopId: null,
       paletteColors: normalized.palette.slice(),
-      palettePresetId: 'custom',
+      palettePresetId: matchPalettePresetId(normalized.palette, s.customPalettes),
       isPlaying: false,
       strokePreview: null,
       hoverPixel: null,

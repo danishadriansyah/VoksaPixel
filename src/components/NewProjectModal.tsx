@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Lock, Sparkles, Unlock, X } from 'lucide-react';
+import { Grid2X2, Lock, Unlock, X } from 'lucide-react';
 import { CANVAS_PRESET_CATEGORIES } from '../data/canvasPresets';
 import { MAX_CANVAS_SIZE } from '../engine/commandDispatcher';
 import { useEditorStore } from '../store/useEditorStore';
@@ -52,15 +52,15 @@ export const NewProjectModal: React.FC = () => {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-xs p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="new-sprite-title"
     >
-      <div className="w-full max-w-2xl rounded-lg border border-[#34384a] bg-[#1c1e27] shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+      <div className="w-full max-w-2xl rounded-lg border border-[#383c4a] bg-[#1c1e27] overflow-hidden flex flex-col max-h-[90vh]">
         <div className="flex items-center justify-between border-b border-[#2a2d3a] px-4 py-3 bg-[#21242f]">
           <div className="flex items-center gap-2">
-            <Sparkles size={16} className="text-[#748ffc]" />
+            <Grid2X2 size={16} className="text-[#f09a56]" />
             <h2 id="new-sprite-title" className="text-sm font-semibold text-white">
               New Pixel Art Canvas
             </h2>
@@ -69,7 +69,7 @@ export const NewProjectModal: React.FC = () => {
             type="button"
             onClick={() => setShowStartupModal(false)}
             aria-label="Close New Canvas Dialog"
-            className="rounded p-1 text-[#9ca3bc] hover:bg-[#2d3140] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5c7cfa] transition-colors"
+            className="rounded p-1 text-[#9ca3bc] hover:bg-[#2d3140] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c4511a] transition-colors"
           >
             <X size={15} />
           </button>
@@ -85,7 +85,7 @@ export const NewProjectModal: React.FC = () => {
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="rounded border border-[#34394d] bg-[#13151c] px-3 py-1.5 text-sm text-white focus:border-[#5c7cfa] focus:outline-none focus:ring-2 focus:ring-[#5c7cfa]/40"
+              className="rounded border border-[#34394d] bg-[#13151c] px-3 py-1.5 text-sm text-white focus:border-[#c4511a] focus:outline-none focus:ring-2 focus:ring-[#c4511a]/40"
               placeholder="My Character"
             />
           </div>
@@ -111,9 +111,9 @@ export const NewProjectModal: React.FC = () => {
                             setAspectRatio(preset.width / preset.height);
                           }
                         }}
-                        className={`rounded border px-2 py-1.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5c7cfa] ${
+                        className={`rounded border px-2 py-1.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c4511a] ${
                           selected
-                            ? 'border-[#5c7cfa] bg-[#5c7cfa]/25 text-white'
+                            ? 'border-[#c4511a] bg-[#c4511a]/25 text-white'
                             : 'border-[#2f3344] bg-[#161820] text-[#cfd4e8] hover:border-[#49506b]'
                         }`}
                       >
@@ -133,7 +133,7 @@ export const NewProjectModal: React.FC = () => {
               <span className="text-xs font-medium text-[#cfd4e8]">
                 Custom Dimensions (1–{MAX_CANVAS_SIZE} px)
               </span>
-              <span className="text-[11px] font-mono text-[#91a7ff]">
+              <span className="text-[11px] font-mono text-[#f09a56]">
                 {width} × {height} px ({width === height ? '1:1 Square' : `${width}:${height}`})
               </span>
             </div>
@@ -150,7 +150,7 @@ export const NewProjectModal: React.FC = () => {
                   max={MAX_CANVAS_SIZE}
                   value={width}
                   onChange={(e) => handleWidthChange(Number(e.target.value))}
-                  className="rounded border border-[#34394d] bg-[#11131a] px-3 py-1.5 text-sm font-mono text-white focus:border-[#5c7cfa] focus:outline-none"
+                  className="rounded border border-[#34394d] bg-[#11131a] px-3 py-1.5 text-sm font-mono text-white focus:border-[#c4511a] focus:outline-none"
                 />
               </div>
 
@@ -159,9 +159,9 @@ export const NewProjectModal: React.FC = () => {
                 onClick={toggleAspectLock}
                 aria-pressed={lockAspect}
                 title={lockAspect ? 'Unlock Aspect Ratio' : 'Lock Current Aspect Ratio'}
-                className={`mb-0.5 flex items-center gap-1 rounded border px-2.5 py-2 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5c7cfa] ${
+                className={`mb-0.5 flex items-center gap-1 rounded border px-2.5 py-2 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c4511a] ${
                   lockAspect
-                    ? 'border-[#5c7cfa] bg-[#5c7cfa]/20 text-[#a5b8ff]'
+                    ? 'border-[#c4511a] bg-[#c4511a]/20 text-[#f09a56]'
                     : 'border-[#34394d] bg-[#1c1f2b] text-[#9ca3bc] hover:text-white'
                 }`}
               >
@@ -180,7 +180,7 @@ export const NewProjectModal: React.FC = () => {
                   max={MAX_CANVAS_SIZE}
                   value={height}
                   onChange={(e) => handleHeightChange(Number(e.target.value))}
-                  className="rounded border border-[#34394d] bg-[#11131a] px-3 py-1.5 text-sm font-mono text-white focus:border-[#5c7cfa] focus:outline-none"
+                  className="rounded border border-[#34394d] bg-[#11131a] px-3 py-1.5 text-sm font-mono text-white focus:border-[#c4511a] focus:outline-none"
                 />
               </div>
             </div>
@@ -190,13 +190,13 @@ export const NewProjectModal: React.FC = () => {
             <button
               type="button"
               onClick={() => setShowStartupModal(false)}
-              className="rounded border border-[#34394d] bg-[#222531] px-3 py-1.5 text-xs font-medium text-[#dfe3f5] hover:bg-[#2c3040] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5c7cfa] transition-colors"
+              className="rounded border border-[#34394d] bg-[#222531] px-3 py-1.5 text-xs font-medium text-[#dfe3f5] hover:bg-[#2c3040] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c4511a] transition-colors"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="rounded bg-[#5c7cfa] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#4c6ef5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white transition-colors"
+              className="rounded bg-[#c4511a] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#a94314] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white transition-colors"
             >
               Create Canvas
             </button>

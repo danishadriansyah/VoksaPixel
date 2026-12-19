@@ -198,6 +198,46 @@ function applySingleCommand(
       return res;
     }
 
+    case 'DRAW_RECT': {
+      const { width: projW, height: projH } = project;
+      const rx = Math.trunc(cmd.x);
+      const ry = Math.trunc(cmd.y);
+      const rw = Math.trunc(cmd.width);
+      const rh = Math.trunc(cmd.height);
+      if (rw <= 0 || rh <= 0) {
+        return { project, changed: false };
+      }
+      const filled = cmd.filled !== false;
+      const nextColor = normalizeColor(cmd.color);
+      const x1 = rx + rw - 1;
+      const y1 = ry + rh - 1;
+
+      const res = updateLayerCel(project, cmd.layerId, cmd.frameIndex, cmd.force, (cel) => {
+        let modified = false;
+        const next = cel.pixels.slice();
+        const startY = Math.max(0, ry);
+        const endY = Math.min(projH - 1, y1);
+        const startX = Math.max(0, rx);
+        const endX = Math.min(projW - 1, x1);
+
+        for (let py = startY; py <= endY; py++) {
+          for (let px = startX; px <= endX; px++) {
+            if (!filled && px !== rx && px !== x1 && py !== ry && py !== y1) {
+              continue;
+            }
+            const idx = py * projW + px;
+            if (next[idx] !== nextColor) {
+              next[idx] = nextColor;
+              modified = true;
+            }
+          }
+        }
+
+        return modified ? next : null;
+      });
+      return res;
+    }
+
     case 'SET_PALETTE': {
       const mode = cmd.mode ?? 'replace';
       const existing = (project.palette ?? [])
@@ -525,7 +565,7 @@ function applySingleCommand(
         name: cmd.name.trim() || `Tag ${existingTags.length + 1}`,
         from,
         to,
-        color: cmd.color || '#5c7cfa',
+        color: cmd.color || '#c4511a',
       };
 
       return {

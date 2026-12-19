@@ -1,0 +1,22 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "pixelforge-mcp-bridge",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-04-07",
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "PIXELFORGE_BRIDGE",
+        "class_name": "PixelForgeBridgeDO"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": [
+        "PixelForgeBridgeDO"
+      ]
+    }
+  ]
+}

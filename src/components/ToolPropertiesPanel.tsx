@@ -33,7 +33,7 @@ export const ToolPropertiesPanel: React.FC = () => {
         <span className="text-[11px] font-semibold uppercase tracking-wider text-[#aeb4cd]">
           Tool Properties
         </span>
-        <span className="text-[11px] font-medium text-[#a5b8ff]">{info.name}</span>
+        <span className="text-[11px] font-medium text-[#f09a56]">{info.name}</span>
       </div>
 
       <p className="text-[11px] leading-snug text-[#9ca3bc]">{info.hint}</p>
@@ -47,7 +47,7 @@ export const ToolPropertiesPanel: React.FC = () => {
               onClick={() => setRectangleFilled(false)}
               className={`px-2 py-0.5 text-[11px] transition-colors ${
                 !rectangleFilled
-                  ? 'bg-[#5c7cfa] text-white'
+                  ? 'bg-[#c4511a] text-white'
                   : 'bg-[#1a1c24] text-[#8d93ad] hover:text-white'
               }`}
             >
@@ -58,7 +58,7 @@ export const ToolPropertiesPanel: React.FC = () => {
               onClick={() => setRectangleFilled(true)}
               className={`px-2 py-0.5 text-[11px] transition-colors ${
                 rectangleFilled
-                  ? 'bg-[#5c7cfa] text-white'
+                  ? 'bg-[#c4511a] text-white'
                   : 'bg-[#1a1c24] text-[#8d93ad] hover:text-white'
               }`}
             >
@@ -94,7 +94,7 @@ export const ToolPropertiesPanel: React.FC = () => {
           ])
         }
         title="Clear active layer cel on current frame"
-        className="flex items-center justify-center gap-1.5 rounded border border-[#34394d] bg-[#222532] px-2 py-1 text-[11px] text-[#dfe3f5] hover:bg-[#33242b] hover:border-[#e03131]/50 hover:text-[#ffa8a8] disabled:opacity-35 disabled:pointer-events-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5c7cfa] transition-colors"
+        className="flex items-center justify-center gap-1.5 rounded border border-[#34394d] bg-[#222532] px-2 py-1 text-[11px] text-[#dfe3f5] hover:bg-[#33242b] hover:border-[#e03131]/50 hover:text-[#ffa8a8] disabled:opacity-35 disabled:pointer-events-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c4511a] transition-colors"
       >
         <Trash2 size={12} />
         <span>Clear Active Cel</span>

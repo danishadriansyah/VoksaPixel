@@ -63,7 +63,7 @@ export const FloatingPreview: React.FC = () => {
 
   return (
     <div
-      className="absolute z-20 rounded-md border border-[#323646] bg-[#1b1d25]/95 shadow-2xl backdrop-blur-sm select-none"
+      className="absolute z-20 rounded-md border border-[#383c4a] bg-[#1b1d25] select-none"
       style={
         pos
           ? { left: pos.x, top: pos.y }
@@ -85,7 +85,7 @@ export const FloatingPreview: React.FC = () => {
         className="flex items-center justify-between gap-3 border-b border-[#2a2d3a] px-2.5 py-1.5 cursor-move"
       >
         <div className="flex items-center gap-1.5">
-          <span className="h-1.5 w-1.5 rounded-full bg-[#5c7cfa]" />
+          <span className="h-1.5 w-1.5 rounded-full bg-[#c4511a]" />
           <span className="text-[11px] font-semibold tracking-wide text-[#dfe3f5] uppercase">
             Preview
           </span>
@@ -148,7 +148,7 @@ export const FloatingPreview: React.FC = () => {
                 onClick={() => setScaleMode(mode)}
                 className={`flex-1 rounded px-1.5 py-0.5 text-[10px] font-mono transition-colors ${
                   scaleMode === mode
-                    ? 'bg-[#5c7cfa] text-white font-semibold'
+                    ? 'bg-[#c4511a] text-white font-semibold'
                     : 'bg-[#252834] text-[#9ca3bc] hover:bg-[#2e3242] hover:text-white'
                 }`}
               >

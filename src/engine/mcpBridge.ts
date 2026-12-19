@@ -1,5 +1,6 @@
 import { useAIStore } from '../store/useAIStore';
 import { useEditorStore } from '../store/useEditorStore';
+import { buildMcpWebSocketUrl, maskUrlSecrets } from '../types/ai';
 import type { CanvasCommand } from '../types/editor';
 import { getCanvasSnapshot } from './snapshot';
 
@@ -13,18 +14,27 @@ interface BridgeRequestMessage {
 class McpWebSocketBridge {
   private ws: WebSocket | null = null;
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+  private heartbeatTimer: ReturnType<typeof setInterval> | null = null;
   private manualDisconnect = false;
 
   connect(urlOverride?: string): void {
     this.manualDisconnect = false;
     this.clearReconnectTimer();
+    this.clearHeartbeatTimer();
 
     const aiState = useAIStore.getState();
-    const targetUrl = (urlOverride ?? aiState.settings.mcpWsUrl).trim();
-    if (!targetUrl) {
+    const rawUrl = (urlOverride ?? aiState.settings.mcpWsUrl).trim();
+    if (!rawUrl) {
       aiState.setMcpStatus('error', 'WebSocket URL is empty');
       return;
     }
+
+    const targetUrl = buildMcpWebSocketUrl(
+      rawUrl,
+      aiState.settings.mcpAuthToken,
+      aiState.settings.mcpSessionId
+    );
+    const safeDisplayUrl = maskUrlSecrets(targetUrl);
 
     if (this.ws) {
       try {
@@ -36,22 +46,24 @@ class McpWebSocketBridge {
       this.ws = null;
     }
 
-    aiState.setMcpStatus('connecting', `Connecting to ${targetUrl}...`);
+    aiState.setMcpStatus('connecting', `Connecting to ${safeDisplayUrl}...`);
 
     try {
       const socket = new WebSocket(targetUrl);
       this.ws = socket;
 
       socket.onopen = () => {
-        useAIStore.getState().setMcpStatus('connected', targetUrl);
+        useAIStore.getState().setMcpStatus('connected', safeDisplayUrl);
         useEditorStore.getState().showToast('MCP Bridge connected');
         // Announce editor identity
         socket.send(
           JSON.stringify({
             type: 'HELLO',
             client: 'pixelforge-studio',
+            sessionId: useAIStore.getState().settings.mcpSessionId,
           })
         );
+        this.startHeartbeat(socket);
       };
 
       socket.onmessage = (event) => {
@@ -59,10 +71,11 @@ class McpWebSocketBridge {
       };
 
       socket.onerror = () => {
-        useAIStore.getState().setMcpStatus('error', `WebSocket error (${targetUrl})`);
+        useAIStore.getState().setMcpStatus('error', `WebSocket error (${safeDisplayUrl})`);
       };
 
       socket.onclose = () => {
+        this.clearHeartbeatTimer();
         this.ws = null;
         const st = useAIStore.getState();
         if (this.manualDisconnect) {
@@ -84,6 +97,7 @@ class McpWebSocketBridge {
   disconnect(): void {
     this.manualDisconnect = true;
     this.clearReconnectTimer();
+    this.clearHeartbeatTimer();
     if (this.ws) {
       try {
         this.ws.close();
@@ -93,6 +107,26 @@ class McpWebSocketBridge {
       this.ws = null;
     }
     useAIStore.getState().setMcpStatus('disconnected', null);
+  }
+
+  private startHeartbeat(socket: WebSocket): void {
+    this.clearHeartbeatTimer();
+    this.heartbeatTimer = setInterval(() => {
+      if (socket.readyState === WebSocket.OPEN) {
+        try {
+          socket.send('ping');
+        } catch {
+          // ignore transient send errors
+        }
+      }
+    }, 30000);
+  }
+
+  private clearHeartbeatTimer(): void {
+    if (this.heartbeatTimer) {
+      clearInterval(this.heartbeatTimer);
+      this.heartbeatTimer = null;
+    }
   }
 
   private scheduleReconnect(): void {
@@ -114,6 +148,7 @@ class McpWebSocketBridge {
 
   private handleMessage(socket: WebSocket, raw: unknown): void {
     if (typeof raw !== 'string') return;
+    if (raw === 'pong') return;
     let msg: BridgeRequestMessage;
     try {
       msg = JSON.parse(raw) as BridgeRequestMessage;
@@ -161,9 +196,9 @@ class McpWebSocketBridge {
           prompt: msg.summary || 'External MCP tool call',
           summary: changed
             ? `Executed ${commands.length} command(s) via MCP`
-            : `No-op (${commands.length} command(s) changed nothing)`,
+            : `No-op (${commands.length} command(s) changed nothing — check layer lock/bounds)`,
           commands,
-          status: 'success',
+          status: changed ? 'success' : 'noop',
         });
 
         socket.send(

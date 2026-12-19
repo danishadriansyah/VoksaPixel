@@ -2,6 +2,7 @@ import type { FrameMeta, FrameTag } from '../types/editor';
 
 export type SandboxMode = 'platformer' | 'topdown';
 export type FacingDir = 'up' | 'down' | 'left' | 'right';
+export type SandboxScaleOption = 'fit' | 1 | 2 | 3 | 4;
 
 export interface SandboxRect {
   x: number;
@@ -55,6 +56,43 @@ export const PLATFORMER_SOLIDS: SandboxRect[] = [
   // Elevated platform
   { x: 370, y: 244, w: 190, h: 20 },
 ];
+
+export function resolveSandboxScale(
+  projectWidth: number,
+  projectHeight: number,
+  option: SandboxScaleOption
+): number {
+  const safeW = Math.max(1, projectWidth);
+  const safeH = Math.max(1, projectHeight);
+  const maxStageW = STAGE_WIDTH - 48;
+  const maxStageH = PLATFORMER_SOLIDS[0].y - 36;
+  const fitRaw = Math.min(maxStageW / safeW, maxStageH / safeH);
+
+  if (option === 'fit') {
+    return fitRaw >= 1
+      ? Math.min(4, Math.floor(fitRaw))
+      : Math.max(0.25, Math.floor(fitRaw * 8) / 8);
+  }
+  return option;
+}
+
+export function getDefaultSandboxScaleOption(
+  projectWidth: number,
+  projectHeight: number
+): SandboxScaleOption {
+  const maxStageW = STAGE_WIDTH - 48;
+  const maxStageH = PLATFORMER_SOLIDS[0].y - 36;
+  if (projectWidth > maxStageW || projectHeight > maxStageH) {
+    return 'fit';
+  }
+  if (projectWidth * 2 > maxStageW || projectHeight * 2 > maxStageH) {
+    return 1;
+  }
+  if (projectWidth >= 48 || projectHeight >= 48) {
+    return 2;
+  }
+  return 3;
+}
 
 export function findTagByName(
   tags: FrameTag[],
@@ -208,7 +246,8 @@ export function stepPlatformerEntity(
 
   // Horizontal movement & AABB solid resolution
   next.x += next.vx * dt;
-  next.x = Math.max(0, Math.min(config.stageWidth - config.spriteWidth, next.x));
+  const maxX = Math.max(0, config.stageWidth - config.spriteWidth);
+  next.x = Math.max(0, Math.min(maxX, next.x));
 
   for (let i = 0; i < solids.length; i++) {
     const s = solids[i];
@@ -289,14 +328,10 @@ export function stepTopDownEntity(
     }
 
     const margin = 12;
-    next.x = Math.max(
-      margin,
-      Math.min(config.stageWidth - config.spriteWidth - margin, next.x + next.vx * dt)
-    );
-    next.y = Math.max(
-      margin,
-      Math.min(config.stageHeight - config.spriteHeight - margin, next.y + next.vy * dt)
-    );
+    const maxTopX = Math.max(margin, config.stageWidth - config.spriteWidth - margin);
+    const maxTopY = Math.max(margin, config.stageHeight - config.spriteHeight - margin);
+    next.x = Math.max(margin, Math.min(maxTopX, next.x + next.vx * dt));
+    next.y = Math.max(margin, Math.min(maxTopY, next.y + next.vy * dt));
   } else {
     next.vx = 0;
     next.vy = 0;

@@ -40,6 +40,9 @@ export function App() {
 
   const aiMode = useAIStore((s) => s.settings.mode);
   const mcpAutoReconnect = useAIStore((s) => s.settings.mcpAutoReconnect);
+  const mcpWsUrl = useAIStore((s) => s.settings.mcpWsUrl);
+  const mcpAuthToken = useAIStore((s) => s.settings.mcpAuthToken);
+  const mcpSessionId = useAIStore((s) => s.settings.mcpSessionId);
   const mcpStatus = useAIStore((s) => s.mcpStatus);
   const setShowAISettingsModal = useAIStore((s) => s.setShowAISettingsModal);
 
@@ -51,17 +54,17 @@ export function App() {
     setTitleDraft(project.name);
   }, [project.name]);
 
-  // Auto-connect MCP WebSocket bridge when MCP mode is enabled
+  // Keep MCP WebSocket bridge synced at app root so collapsing AI panel never drops it,
+  // and cleanly disconnect whenever switching back to In-App Gemini API mode.
   useEffect(() => {
-    if (aiMode === 'mcp' && mcpAutoReconnect) {
-      mcpBridge.connect();
+    if (aiMode !== 'mcp') {
+      mcpBridge.disconnect();
+      return;
     }
-    return () => {
-      if (aiMode !== 'mcp') {
-        mcpBridge.disconnect();
-      }
-    };
-  }, [aiMode, mcpAutoReconnect]);
+    if (mcpAutoReconnect) {
+      mcpBridge.connect(mcpWsUrl);
+    }
+  }, [aiMode, mcpAutoReconnect, mcpWsUrl, mcpAuthToken, mcpSessionId]);
 
   // Global Studio Keyboard Shortcuts
   useEffect(() => {
@@ -225,8 +228,14 @@ export function App() {
       <header className="h-10 shrink-0 border-b border-[#292c38] bg-[#1c1e26] px-3 flex items-center justify-between gap-4">
         <div className="flex items-center gap-3 min-w-0">
           <div className="flex items-center gap-2 shrink-0">
-            <div className="w-5 h-5 rounded-sm bg-gradient-to-br from-[#5c7cfa] to-[#845ef7] flex items-center justify-center shadow-sm">
-              <div className="w-2.5 h-2.5 bg-white/90 rounded-[1px]" />
+            <div
+              aria-hidden="true"
+              className="w-5 h-5 rounded-[2px] bg-[#c4511a] border border-[#f09a56]/50 grid grid-cols-2 grid-rows-2 p-[3px] gap-[2px]"
+            >
+              <span className="bg-[#fff4ea]" />
+              <span className="bg-[#fff4ea]/45" />
+              <span className="bg-[#fff4ea]/75" />
+              <span className="bg-transparent" />
             </div>
             <span className="text-xs font-bold tracking-wide text-white">
               PIXELFORGE
@@ -255,7 +264,7 @@ export function App() {
                   setEditingTitle(false);
                 }
               }}
-              className="rounded border border-[#5c7cfa] bg-[#14161d] px-2 py-0.5 text-xs text-white focus:outline-none w-48"
+              className="rounded border border-[#c4511a] bg-[#14161d] px-2 py-0.5 text-xs text-white focus:outline-none w-48"
             />
           ) : (
             <button
@@ -273,7 +282,7 @@ export function App() {
           <button
             type="button"
             onClick={() => setShowStartupModal(true)}
-            className="flex items-center gap-1.5 rounded border border-[#303445] bg-[#232632] px-2.5 py-1 text-xs text-[#dfe3f5] hover:bg-[#2d3142] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5c7cfa] transition-colors"
+            className="flex items-center gap-1.5 rounded border border-[#303445] bg-[#232632] px-2.5 py-1 text-xs text-[#dfe3f5] hover:bg-[#2d3142] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c4511a] transition-colors"
           >
             <FilePlus2 size={13} />
             <span>New</span>
@@ -283,7 +292,7 @@ export function App() {
             type="button"
             onClick={() => setShowResizeModal(true)}
             title="Resize Canvas Dimensions"
-            className="flex items-center gap-1.5 rounded border border-[#303445] bg-[#232632] px-2.5 py-1 text-xs text-[#dfe3f5] hover:bg-[#2d3142] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5c7cfa] transition-colors"
+            className="flex items-center gap-1.5 rounded border border-[#303445] bg-[#232632] px-2.5 py-1 text-xs text-[#dfe3f5] hover:bg-[#2d3142] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c4511a] transition-colors"
           >
             <Maximize2 size={13} />
             <span className="hidden md:inline">Resize</span>
@@ -322,7 +331,7 @@ export function App() {
             title="AI Copilot & MCP Bridge Settings"
             className="flex items-center gap-1.5 rounded border border-[#303445] bg-[#232632] px-2.5 py-1 text-xs text-[#dfe3f5] hover:bg-[#2d3142] transition-colors"
           >
-            <Settings size={13} className="text-[#91a7ff]" />
+            <Settings size={13} className="text-[#f09a56]" />
             <span>AI Settings</span>
             {aiMode === 'mcp' && (
               <span
@@ -337,7 +346,7 @@ export function App() {
             type="button"
             onClick={() => setShowSandboxModal(true)}
             title="Open Live Character Test Sandbox"
-            className="flex items-center gap-1.5 rounded border border-[#3e5287] bg-[#242c44] px-2.5 py-1 text-xs font-medium text-[#b8c8ff] hover:bg-[#2f3a59] hover:text-white transition-colors"
+            className="flex items-center gap-1.5 rounded border border-[#734227] bg-[#2a1f1a] px-2.5 py-1 text-xs font-medium text-[#f7bc86] hover:bg-[#382720] hover:text-white transition-colors"
           >
             <Gamepad2 size={13} />
             <span>Test Sandbox</span>
@@ -347,7 +356,7 @@ export function App() {
             type="button"
             onClick={() => setShowExportModal(true)}
             title="Export PNG / Spritesheet / GIF / Game Engine ZIP (Ctrl+Shift+E quick export)"
-            className="flex items-center gap-1.5 rounded bg-[#5c7cfa] px-3 py-1 text-xs font-semibold text-white hover:bg-[#4c6ef5] transition-colors ml-1"
+            className="flex items-center gap-1.5 rounded bg-[#c4511a] px-3 py-1 text-xs font-semibold text-white hover:bg-[#a94314] transition-colors ml-1"
           >
             <Download size={13} />
             <span>Export</span>

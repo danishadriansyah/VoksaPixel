@@ -41,6 +41,11 @@ function loadAISettings(): AISettings {
         typeof parsed.mcpWsUrl === 'string' && parsed.mcpWsUrl
           ? parsed.mcpWsUrl
           : DEFAULT_AI_SETTINGS.mcpWsUrl,
+      mcpAuthToken: typeof parsed.mcpAuthToken === 'string' ? parsed.mcpAuthToken : '',
+      mcpSessionId:
+        typeof parsed.mcpSessionId === 'string' && parsed.mcpSessionId.trim()
+          ? parsed.mcpSessionId.trim()
+          : DEFAULT_AI_SETTINGS.mcpSessionId,
       mcpAutoReconnect:
         typeof parsed.mcpAutoReconnect === 'boolean' ? parsed.mcpAutoReconnect : true,
     };

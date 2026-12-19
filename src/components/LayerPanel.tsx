@@ -48,7 +48,7 @@ export const LayerPanel: React.FC = () => {
             onClick={() => executeCommands([{ type: 'CREATE_LAYER' }])}
             title="New Layer"
             aria-label="New Layer"
-            className="rounded p-1 text-[#aeb4cd] hover:bg-[#272a38] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5c7cfa] transition-colors"
+            className="rounded p-1 text-[#aeb4cd] hover:bg-[#272a38] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c4511a] transition-colors"
           >
             <Plus size={13} />
           </button>
@@ -67,7 +67,7 @@ export const LayerPanel: React.FC = () => {
             }}
             title="Move Layer Up"
             aria-label="Move Layer Up"
-            className="rounded p-1 text-[#aeb4cd] hover:bg-[#272a38] hover:text-white disabled:opacity-30 disabled:pointer-events-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5c7cfa] transition-colors"
+            className="rounded p-1 text-[#aeb4cd] hover:bg-[#272a38] hover:text-white disabled:opacity-30 disabled:pointer-events-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c4511a] transition-colors"
           >
             <ArrowUp size={13} />
           </button>
@@ -86,7 +86,7 @@ export const LayerPanel: React.FC = () => {
             }}
             title="Move Layer Down"
             aria-label="Move Layer Down"
-            className="rounded p-1 text-[#aeb4cd] hover:bg-[#272a38] hover:text-white disabled:opacity-30 disabled:pointer-events-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5c7cfa] transition-colors"
+            className="rounded p-1 text-[#aeb4cd] hover:bg-[#272a38] hover:text-white disabled:opacity-30 disabled:pointer-events-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c4511a] transition-colors"
           >
             <ArrowDown size={13} />
           </button>
@@ -99,7 +99,7 @@ export const LayerPanel: React.FC = () => {
             }}
             title="Delete Layer"
             aria-label="Delete Layer"
-            className="rounded p-1 text-[#aeb4cd] hover:bg-[#3a242c] hover:text-[#ff8787] disabled:opacity-30 disabled:pointer-events-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5c7cfa] transition-colors"
+            className="rounded p-1 text-[#aeb4cd] hover:bg-[#3a242c] hover:text-[#ff8787] disabled:opacity-30 disabled:pointer-events-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c4511a] transition-colors"
           >
             <Trash2 size={13} />
           </button>
@@ -132,7 +132,7 @@ export const LayerPanel: React.FC = () => {
                 { coalesceKey: `opacity:${activeLayer.id}:${opacityDragNonce.current}` }
               );
             }}
-            className="flex-1 h-1.5 accent-[#5c7cfa] cursor-pointer"
+            className="flex-1 h-1.5 accent-[#c4511a] cursor-pointer"
           />
           <span className="w-8 text-right font-mono text-[#dfe3f5]">
             {Math.round(activeLayer.opacity * 100)}%
@@ -149,7 +149,7 @@ export const LayerPanel: React.FC = () => {
               key={layer.id}
               className={`flex items-center gap-1 rounded px-1.5 py-1 text-xs border transition-colors ${
                 isActive
-                  ? 'bg-[#2a3149] border-[#5c7cfa] text-white'
+                  ? 'bg-[#2c221d] border-[#c4511a] text-white'
                   : 'bg-[#1e212b] border-[#272a36]/80 text-[#c5cae0] hover:bg-[#252836]'
               } ${!layer.visible ? 'opacity-60' : ''}`}
             >
@@ -167,7 +167,7 @@ export const LayerPanel: React.FC = () => {
                 aria-pressed={layer.visible}
                 aria-label={layer.visible ? `Hide ${layer.name}` : `Show ${layer.name}`}
                 title={layer.visible ? 'Hide Layer' : 'Show Layer'}
-                className={`shrink-0 p-1 rounded hover:bg-black/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5c7cfa] ${
+                className={`shrink-0 p-1 rounded hover:bg-black/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c4511a] ${
                   layer.visible ? 'text-[#dfe3f5]' : 'text-[#848aa6]'
                 }`}
               >
@@ -188,7 +188,7 @@ export const LayerPanel: React.FC = () => {
                 aria-pressed={layer.locked}
                 aria-label={layer.locked ? `Unlock ${layer.name}` : `Lock ${layer.name}`}
                 title={layer.locked ? 'Unlock Layer' : 'Lock Layer'}
-                className={`shrink-0 p-1 rounded hover:bg-black/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5c7cfa] ${
+                className={`shrink-0 p-1 rounded hover:bg-black/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c4511a] ${
                   layer.locked ? 'text-[#fcc419]' : 'text-[#848aa6] hover:text-[#dfe3f5]'
                 }`}
               >
@@ -206,7 +206,7 @@ export const LayerPanel: React.FC = () => {
                     if (e.key === 'Enter') commitRename(layer.id);
                     if (e.key === 'Escape') setEditingId(null);
                   }}
-                  className="flex-1 min-w-0 rounded bg-[#14161d] px-1.5 py-0.5 text-xs text-white border border-[#5c7cfa] focus:outline-none"
+                  className="flex-1 min-w-0 rounded bg-[#14161d] px-1.5 py-0.5 text-xs text-white border border-[#c4511a] focus:outline-none"
                 />
               ) : (
                 <button
@@ -218,7 +218,7 @@ export const LayerPanel: React.FC = () => {
                   }}
                   aria-current={isActive ? 'true' : undefined}
                   title="Click to select layer · Double-click to rename"
-                  className="flex-1 min-w-0 flex items-center justify-between gap-1 text-left px-1 py-0.5 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5c7cfa]"
+                  className="flex-1 min-w-0 flex items-center justify-between gap-1 text-left px-1 py-0.5 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c4511a]"
                 >
                   <span className={`truncate ${!layer.visible ? 'line-through' : ''}`}>
                     {layer.name}

@@ -3,9 +3,11 @@ import { Gamepad2, RotateCcw, Sword, X } from 'lucide-react';
 import { renderCompositeFrame } from '../engine/renderer';
 import {
   findTagByName,
+  getDefaultSandboxScaleOption,
   getEnabledFramesInRange,
   PLATFORMER_SOLIDS,
   resolvePlatformerAnimation,
+  resolveSandboxScale,
   resolveTopDownAnimation,
   STAGE_HEIGHT,
   STAGE_WIDTH,
@@ -14,6 +16,7 @@ import {
   type SandboxEntity,
   type SandboxInput,
   type SandboxMode,
+  type SandboxScaleOption,
 } from '../engine/sandboxController';
 import { useEditorStore } from '../store/useEditorStore';
 
@@ -31,9 +34,10 @@ export const CharacterSandboxModal: React.FC = () => {
   const fps = useEditorStore((s) => s.fps);
 
   const [mode, setMode] = useState<SandboxMode>('platformer');
-  const [scale, setScale] = useState<2 | 3 | 4>(() =>
-    project.width >= 48 || project.height >= 48 ? 2 : 3
+  const [scaleOption, setScaleOption] = useState<SandboxScaleOption>(() =>
+    getDefaultSandboxScaleOption(project.width, project.height)
   );
+  const effectiveScale = resolveSandboxScale(project.width, project.height, scaleOption);
   const [moveSpeed, setMoveSpeed] = useState(170);
   const [jumpForce, setJumpForce] = useState(480);
   const [gravity, setGravity] = useState(1100);
@@ -61,8 +65,8 @@ export const CharacterSandboxModal: React.FC = () => {
     jump: false,
     spaceHeld: false,
   });
-  const simConfigRef = useRef({ mode, scale, moveSpeed, jumpForce, gravity, fps, project });
-  simConfigRef.current = { mode, scale, moveSpeed, jumpForce, gravity, fps, project };
+  const simConfigRef = useRef({ mode, scale: effectiveScale, moveSpeed, jumpForce, gravity, fps, project });
+  simConfigRef.current = { mode, scale: effectiveScale, moveSpeed, jumpForce, gravity, fps, project };
   const entityRef = useRef<SandboxEntity>({
     x: 120,
     y: 200,
@@ -134,10 +138,19 @@ export const CharacterSandboxModal: React.FC = () => {
 
   useEffect(() => {
     if (showSandboxModal) {
-      resetEntity(mode, scale);
+      const nextOpt = getDefaultSandboxScaleOption(project.width, project.height);
+      setScaleOption(nextOpt);
+      resetEntity(mode, resolveSandboxScale(project.width, project.height, nextOpt));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [showSandboxModal, mode]);
+  }, [showSandboxModal, project.width, project.height]);
+
+  useEffect(() => {
+    if (showSandboxModal) {
+      resetEntity(mode, effectiveScale);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode]);
 
   const triggerOneShotAction = () => {
     const tag = findTagByName(project.frameTags, actionTagName);
@@ -451,16 +464,16 @@ export const CharacterSandboxModal: React.FC = () => {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-xs p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="sandbox-modal-title"
     >
-      <div className="w-full max-w-4xl rounded-lg border border-[#34384a] bg-[#1a1c24] shadow-2xl overflow-hidden flex flex-col">
+      <div className="w-full max-w-4xl rounded-lg border border-[#383c4a] bg-[#1a1c24] overflow-hidden flex flex-col">
         {/* Modal Top Header with Mode Switcher */}
         <div className="flex items-center justify-between border-b border-[#292c38] bg-[#20232d] px-4 py-2.5 gap-4">
           <div className="flex items-center gap-2.5">
-            <Gamepad2 size={17} className="text-[#748ffc]" />
+            <Gamepad2 size={17} className="text-[#f09a56]" />
             <h2 id="sandbox-modal-title" className="text-sm font-semibold text-white">
               Character Test Sandbox
             </h2>
@@ -476,7 +489,7 @@ export const CharacterSandboxModal: React.FC = () => {
               onClick={() => setMode('platformer')}
               className={`rounded-sm px-3 py-1 text-xs font-medium transition-colors ${
                 mode === 'platformer'
-                  ? 'bg-[#5c7cfa] text-white'
+                  ? 'bg-[#c4511a] text-white'
                   : 'text-[#9aa1ba] hover:text-white'
               }`}
             >
@@ -487,7 +500,7 @@ export const CharacterSandboxModal: React.FC = () => {
               onClick={() => setMode('topdown')}
               className={`rounded-sm px-3 py-1 text-xs font-medium transition-colors ${
                 mode === 'topdown'
-                  ? 'bg-[#5c7cfa] text-white'
+                  ? 'bg-[#c4511a] text-white'
                   : 'text-[#9aa1ba] hover:text-white'
               }`}
             >
@@ -534,7 +547,7 @@ export const CharacterSandboxModal: React.FC = () => {
                   F{liveBadge.frameIndex + 1}
                 </span>
                 {liveBadge.flipX && (
-                  <span className="rounded bg-[#2b3042] px-1 text-[10px] text-[#a5b8ff]">
+                  <span className="rounded bg-[#2b3042] px-1 text-[10px] text-[#f09a56]">
                     FLIP
                   </span>
                 )}
@@ -555,7 +568,7 @@ export const CharacterSandboxModal: React.FC = () => {
               </span>
               <button
                 type="button"
-                onClick={() => resetEntity(mode, scale)}
+                onClick={() => resetEntity(mode, effectiveScale)}
                 className="flex items-center gap-1 rounded border border-[#2f3344] bg-[#1e212b] px-2 py-0.5 text-[#cfd4e8] hover:bg-[#2a2e3d]"
               >
                 <RotateCcw size={11} />
@@ -570,26 +583,32 @@ export const CharacterSandboxModal: React.FC = () => {
             <div className="flex flex-col gap-1.5">
               <div className="flex items-center justify-between">
                 <span className="font-medium text-[#cfd4e8]">Preview Scale</span>
-                <span className="font-mono text-[#91a7ff]">{scale}x</span>
+                <span className="font-mono text-[#f09a56]">
+                  {scaleOption === 'fit' ? `Fit (${effectiveScale}x)` : `${effectiveScale}x`}
+                </span>
               </div>
-              <div className="grid grid-cols-3 gap-1.5">
-                {([2, 3, 4] as const).map((s) => (
+              <div className="grid grid-cols-5 gap-1">
+                {(['fit', 1, 2, 3, 4] as const).map((opt) => (
                   <button
-                    key={s}
+                    key={String(opt)}
                     type="button"
                     onClick={() => {
+                      const nextNum = resolveSandboxScale(project.width, project.height, opt);
                       if (mode === 'platformer' && entityRef.current.onGround) {
-                        entityRef.current.y -= project.height * (s - scale);
+                        entityRef.current.y = Math.max(
+                          0,
+                          entityRef.current.y - project.height * (nextNum - effectiveScale)
+                        );
                       }
-                      setScale(s);
+                      setScaleOption(opt);
                     }}
                     className={`rounded border py-1 font-mono text-xs transition-colors ${
-                      scale === s
-                        ? 'border-[#5c7cfa] bg-[#5c7cfa]/25 text-white font-semibold'
+                      scaleOption === opt
+                        ? 'border-[#c4511a] bg-[#c4511a]/20 text-white font-semibold'
                         : 'border-[#2f3344] bg-[#15171e] text-[#989eb8] hover:text-white'
                     }`}
                   >
-                    {s}x
+                    {opt === 'fit' ? 'Fit' : `${opt}x`}
                   </button>
                 ))}
               </div>
@@ -609,7 +628,7 @@ export const CharacterSandboxModal: React.FC = () => {
                   step={10}
                   value={moveSpeed}
                   onChange={(e) => setMoveSpeed(Number(e.target.value))}
-                  className="h-1.5 accent-[#5c7cfa] cursor-pointer"
+                  className="h-1.5 accent-[#c4511a] cursor-pointer"
                 />
               </div>
 
@@ -626,7 +645,7 @@ export const CharacterSandboxModal: React.FC = () => {
                   disabled={mode === 'topdown'}
                   value={jumpForce}
                   onChange={(e) => setJumpForce(Number(e.target.value))}
-                  className="h-1.5 accent-[#5c7cfa] cursor-pointer"
+                  className="h-1.5 accent-[#c4511a] cursor-pointer"
                 />
               </div>
 
@@ -643,7 +662,7 @@ export const CharacterSandboxModal: React.FC = () => {
                   disabled={mode === 'topdown'}
                   value={gravity}
                   onChange={(e) => setGravity(Number(e.target.value))}
-                  className="h-1.5 accent-[#5c7cfa] cursor-pointer"
+                  className="h-1.5 accent-[#c4511a] cursor-pointer"
                 />
               </div>
             </div>
@@ -655,7 +674,7 @@ export const CharacterSandboxModal: React.FC = () => {
                 aria-label="Action Tag"
                 value={actionTagName}
                 onChange={(e) => setActionTagName(e.target.value)}
-                className="rounded border border-[#323648] bg-[#14161d] px-2.5 py-1.5 text-xs text-white focus:border-[#5c7cfa] focus:outline-none"
+                className="rounded border border-[#323648] bg-[#14161d] px-2.5 py-1.5 text-xs text-white focus:border-[#c4511a] focus:outline-none"
               >
                 {!tagNames.some((n) => n.toLowerCase() === 'attack') && (
                   <option value="attack">attack (not defined)</option>

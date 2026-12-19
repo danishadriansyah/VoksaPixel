@@ -33,25 +33,28 @@ Supported CanvasCommand objects:
    { "type": "DRAW_MATRIX", "layerId": "...", "frameIndex": 0, "offsetX": 0, "offsetY": 0, "colorMap": { "o": "#181425", "s": "#f77622" }, "rows": ["..oo..", ".osso."] }
    - "." leaves the pixel transparent/untouched (useful when adding shading on an existing layer).
    - Map any symbol to "transparent" in colorMap to erase pixels, or issue CLEAR_CEL first to replace a cel cleanly.
-2. DRAW_PIXELS:
+2. DRAW_RECT (PREFERRED for large backgrounds, floors, skies, solid blocks — saves tokens):
+   { "type": "DRAW_RECT", "layerId": "...", "frameIndex": 0, "x": 0, "y": 0, "width": 320, "height": 90, "color": "#124e89", "filled": true }
+   - Use filled: false for 1px outline boxes, or color: null to erase a rectangular region.
+3. DRAW_PIXELS:
    { "type": "DRAW_PIXELS", "layerId": "...", "frameIndex": 0, "pixels": [{ "x": 4, "y": 4, "color": "#ff004d" }] }
    - Use color: null to erase a pixel.
-3. FILL_AREA:
+4. FILL_AREA:
    { "type": "FILL_AREA", "layerId": "...", "frameIndex": 0, "x": 8, "y": 8, "color": "#2ce8f5" }
-4. CLEAR_CEL:
+5. CLEAR_CEL:
    { "type": "CLEAR_CEL", "layerId": "...", "frameIndex": 0 }
-5. CREATE_LAYER:
+6. CREATE_LAYER:
    { "type": "CREATE_LAYER", "layerId": "optional_id", "name": "Shading" }
-6. UPDATE_LAYER:
+7. UPDATE_LAYER:
    { "type": "UPDATE_LAYER", "layerId": "...", "patch": { "name": "...", "visible": true, "locked": false, "opacity": 0.8 } }
-7. ADD_FRAME:
+8. ADD_FRAME:
    { "type": "ADD_FRAME", "afterIndex": 0 }
-8. DUPLICATE_FRAME:
+9. DUPLICATE_FRAME:
    { "type": "DUPLICATE_FRAME", "frameIndex": 0 }
    - Note: DUPLICATE_FRAME inserts a copy at frameIndex + 1, so draw subsequent modifications on frameIndex + 1!
-9. CREATE_FRAME_TAG:
-   { "type": "CREATE_FRAME_TAG", "name": "walk", "from": 0, "to": 3, "color": "#5c7cfa" }
-10. SET_PALETTE:
+10. CREATE_FRAME_TAG:
+   { "type": "CREATE_FRAME_TAG", "name": "walk", "from": 0, "to": 3, "color": "#e08232" }
+11. SET_PALETTE:
    { "type": "SET_PALETTE", "mode": "append", "colors": ["#ff004d", "#2ce8f5"] }
 
 Rules:
@@ -62,6 +65,7 @@ Rules:
 const VALID_COMMAND_TYPES = new Set<string>([
   'DRAW_PIXELS',
   'DRAW_MATRIX',
+  'DRAW_RECT',
   'FILL_AREA',
   'CLEAR_CEL',
   'CREATE_LAYER',
@@ -71,6 +75,8 @@ const VALID_COMMAND_TYPES = new Set<string>([
   'ADD_FRAME',
   'DUPLICATE_FRAME',
   'DELETE_FRAME',
+  'UPDATE_FRAME',
+  'RESIZE_CANVAS',
   'CREATE_FRAME_TAG',
   'UPDATE_FRAME_TAG',
   'DELETE_FRAME_TAG',

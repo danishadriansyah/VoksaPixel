@@ -2,7 +2,7 @@
 
 Editor pixel art dan animasi 2D bergaya desktop (terinspirasi dari Aseprite) berbasis React, TypeScript, Vite, Tailwind CSS, dan Zustand. Dilengkapi **Test Sandbox** karakter interaktif, **Game Engine Export Bridge** (`.zip`), serta **Dual-Mode AI Copilot** (Gemini API langsung atau MCP Bridge untuk Gemini Web Developer Mode).
 
-> Last reviewed: 15 Desember 2026
+> Last reviewed: 19 Desember 2026
 
 ![Tampilan Workspace Pixelforge Studio](docs/screenshots/editor-workspace.png)
 
@@ -18,6 +18,7 @@ Editor pixel art dan animasi 2D bergaya desktop (terinspirasi dari Aseprite) ber
 - [Character Test Sandbox](#character-test-sandbox)
 - [Export (PNG, GIF, Spritesheet & Game Engine ZIP)](#export-png-gif-spritesheet--game-engine-zip)
 - [AI Copilot & MCP Bridge](#ai-copilot--mcp-bridge)
+- [Deploy ke Netlify & Cloudflare Workers](#deploy-ke-netlify--cloudflare-workers)
 - [Arsitektur Proyek](#arsitektur-proyek)
 
 ---
@@ -171,17 +172,41 @@ Buka **AI Settings** di header atas untuk memilih salah satu dari dua mode AI:
    - **Tips:** Gunakan kanvas `16×16` atau `32×32`, matikan *Auto-Attach Canvas Preview* saat menggambar di kanvas kosong untuk menghemat kuota, dan gabungkan edit layer/frame/tag dalam satu prompt agar masuk sebagai satu langkah Undo.
 
 ### Mode B — MCP Bridge (Gemini Web Developer Mode)
-1. Jika belum pernah install/build `mcp-server`, ikuti langkah pada bagian [Install & Build MCP Server](#3-install--build-mcp-server-opsional), atau langsung jalankan dalam satu perintah (otomatis install + compile ke `mcp-server/dist/` lalu menyalakan server):
+
+Tersedia dua cara menghubungkan Pixelforge Studio ke Gemini Web:
+
+1. **Cloud Bridge via Cloudflare Workers (`cf-worker/`) — Disarankan (0 terminal lokal, \$0 gratis, 0 detik cold start):**
+   - Deploy Worker pribadimu sekali saja lalu pasang secret `MCP_AUTH_TOKEN` (lihat [Deploy ke Netlify & Cloudflare Workers](#deploy-ke-netlify--cloudflare-workers) atau [cf-worker/README.md](cf-worker/README.md)).
+   - Di **AI Settings → MCP Bridge**, tempel URL Worker (`https://...workers.dev`), masukkan `MCP_AUTH_TOKEN`, klik **Connect**, lalu klik **Copy URL** pada **Gemini Web MCP Endpoint URL** untuk didaftarkan di Gemini Web Developer Mode (**Choose an app → + Create new**).
+2. **Local Bridge (`mcp-server/`) — Alternatif lokal:**
+   - Jalankan `cd mcp-server && npm install && npm run start`, hubungkan ke `ws://localhost:8765` (kosongkan token), lalu ekspos port `8000` dengan `cloudflared tunnel --url http://localhost:8000` (detail di [mcp-server/README.md](mcp-server/README.md)).
+
+---
+
+## Deploy ke Netlify & Cloudflare Workers
+
+Konfigurasi deploy sudah dipisah agar **aman dipush ke GitHub publik**: tidak ada URL backend pribadi ataupun token rahasia yang tersimpan di kode. Orang lain yang clone repo tetap harus men-deploy Worker sendiri dan membuat `MCP_AUTH_TOKEN` sendiri.
+
+### 1. Deploy Frontend ke Netlify (Gratis)
+1. Push repositori ke GitHub.
+2. Buka [app.netlify.com](https://app.netlify.com/) → **Add new site → Import an existing project → GitHub**.
+3. Pilih repo ini. Netlify otomatis membaca [netlify.toml](netlify.toml) (`Build command: npm run build`, `Publish directory: dist`).
+4. Klik **Deploy site**.
+
+### 2. Deploy Backend MCP Bridge ke Cloudflare Workers (Gratis, Tanpa Kartu Kredit)
+1. Buat akun gratis di [dash.cloudflare.com](https://dash.cloudflare.com/).
+2. Jalankan sekali di terminal (atau hubungkan lewat **Cloudflare Dashboard → Workers & Pages → Connect to Git** dengan Root Directory `cf-worker`):
    ```bash
-   cd mcp-server && npm install && npm run start
+   cd cf-worker
+   npm install
+   npx wrangler login
+   npm run deploy
    ```
-2. Di aplikasi web, buka **AI Settings > MCP Bridge (Gemini Web)** dan hubungkan ke `ws://localhost:8765`.
-3. Ekspos endpoint HTTP MCP lewat Cloudflare Tunnel:
+3. Pasang password rahasia pribadimu di Cloudflare (bukan di Git):
    ```bash
-   cloudflared tunnel --url http://localhost:8000
+   npx wrangler secret put MCP_AUTH_TOKEN
    ```
-4. Salin URL HTTPS yang muncul lalu tambahkan `/mcp` di belakangnya (contoh: `https://nama-tunnel.trycloudflare.com/mcp`), lalu daftarkan di Gemini Web Developer Mode lewat **Choose an app > + Create new**.
-   - Panduan detail endpoint dan troubleshooting tersedia di [mcp-server/README.md](mcp-server/README.md).
+4. Buka web Netlify kamu → **AI Settings → MCP Bridge** → isi URL Worker (`https://pixelforge-mcp-bridge.<subdomain>.workers.dev`) dan `MCP_AUTH_TOKEN` → klik **Connect** → salin **Gemini Web MCP Endpoint URL** ke Gemini Web Developer Mode (**Choose an app → + Create new**). Setelah itu kamu tidak perlu membuka VS Code atau terminal lagi.
 
 ---
 
@@ -195,8 +220,10 @@ PixelArtGenerator/
 │   ├── engine/             # Logika murni (commandDispatcher, renderer, pixelMath, exporters, sandboxController, geminiClient, mcpBridge, snapshot)
 │   ├── store/              # Zustand store terpisah (useEditorStore & useAIStore)
 │   └── types/              # Definisi tipe Project, CanvasCommand, AI settings
+├── cf-worker/              # Cloud MCP Bridge (Cloudflare Workers + Durable Objects SQLite + MCP_AUTH_TOKEN)
 ├── docs/screenshots/       # Screenshot tampilan untuk dokumentasi README
-├── mcp-server/             # Server standalone Node.js + TypeScript (Express HTTP /mcp + WebSocket :8765)
+├── mcp-server/             # Alternatif bridge lokal Node.js + TypeScript (Express HTTP /mcp + WebSocket :8765)
+├── netlify.toml            # Konfigurasi build & SPA redirect untuk Netlify
 ├── .gitignore
 ├── package.json
 └── vite.config.ts

@@ -130,15 +130,15 @@ export const ExportModal: React.FC = () => {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xs p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="export-modal-title"
     >
-      <div className="w-full max-w-xl rounded-lg border border-[#34384a] bg-[#1c1e27] shadow-2xl overflow-hidden">
+      <div className="w-full max-w-xl rounded-lg border border-[#383c4a] bg-[#1c1e27] overflow-hidden">
         <div className="flex items-center justify-between border-b border-[#2a2d3a] px-4 py-3 bg-[#21242f]">
           <div className="flex items-center gap-2">
-            <Download size={16} className="text-[#748ffc]" />
+            <Download size={16} className="text-[#f09a56]" />
             <h2 id="export-modal-title" className="text-sm font-semibold text-white">
               Export Sprite / Animation
             </h2>
@@ -190,7 +190,7 @@ export const ExportModal: React.FC = () => {
                   onClick={() => setFormat(item.id)}
                   className={`rounded border p-2.5 text-left transition-colors flex flex-col gap-1 ${
                     active
-                      ? 'border-[#5c7cfa] bg-[#5c7cfa]/20 text-white'
+                      ? 'border-[#c4511a] bg-[#c4511a]/20 text-white'
                       : 'border-[#2f3344] bg-[#161820] text-[#b5bbd3] hover:border-[#49506b]'
                   }`}
                 >
@@ -239,7 +239,7 @@ export const ExportModal: React.FC = () => {
                   }}
                   className={`px-3 py-1.5 text-xs font-mono transition-colors ${
                     activeScale === mult
-                      ? 'bg-[#5c7cfa] text-white font-semibold'
+                      ? 'bg-[#c4511a] text-white font-semibold'
                       : 'bg-[#171922] text-[#989eb8] hover:text-white'
                   }`}
                 >
@@ -257,7 +257,7 @@ export const ExportModal: React.FC = () => {
                   type="checkbox"
                   checked={transparentGif}
                   onChange={(e) => setTransparentGif(e.target.checked)}
-                  className="accent-[#5c7cfa]"
+                  className="accent-[#c4511a]"
                 />
                 <span>Transparent background</span>
               </label>
@@ -283,20 +283,23 @@ export const ExportModal: React.FC = () => {
                 <div>
                   <div className="font-medium text-[#cfd4e8]">Grid Columns</div>
                   <div className="text-[10px] text-[#848aa6]">
-                    0 = horizontal strip ({project.frames.length} cols)
+                    0 = horizontal strip ({enabledFrameIndices.length} active cols)
                   </div>
                 </div>
                 <input
                   type="number"
                   min={0}
-                  max={project.frames.length}
-                  value={engineExportConfig.columns}
+                  max={enabledFrameIndices.length}
+                  value={Math.min(engineExportConfig.columns, enabledFrameIndices.length)}
                   onChange={(e) =>
                     setEngineExportConfig({
-                      columns: Math.max(0, Math.min(project.frames.length, Number(e.target.value) || 0)),
+                      columns: Math.max(
+                        0,
+                        Math.min(enabledFrameIndices.length, Number(e.target.value) || 0)
+                      ),
                     })
                   }
-                  className="w-20 rounded border border-[#323648] bg-[#12141b] px-2.5 py-1 font-mono text-white focus:border-[#5c7cfa] focus:outline-none"
+                  className="w-20 rounded border border-[#323648] bg-[#12141b] px-2.5 py-1 font-mono text-white focus:border-[#c4511a] focus:outline-none"
                 />
               </div>
 
@@ -308,11 +311,11 @@ export const ExportModal: React.FC = () => {
                     onChange={(e) =>
                       setEngineExportConfig({ padding: e.target.checked ? 1 : 0 })
                     }
-                    className="accent-[#5c7cfa]"
+                    className="accent-[#c4511a]"
                   />
                   <span>1px transparent padding (prevents texture bleeding)</span>
                 </label>
-                <span className="font-mono text-[10px] text-[#91a7ff]">
+                <span className="font-mono text-[10px] text-[#f09a56]">
                   {project.frameTags.length} tags
                 </span>
               </div>
@@ -348,7 +351,7 @@ export const ExportModal: React.FC = () => {
                 type="button"
                 disabled={exporting}
                 onClick={handleDownload}
-                className="flex items-center gap-1.5 rounded bg-[#5c7cfa] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#4c6ef5] disabled:opacity-50 transition-colors"
+                className="flex items-center gap-1.5 rounded bg-[#c4511a] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#a94314] disabled:opacity-50 transition-colors"
               >
                 <Download size={13} />
                 <span>

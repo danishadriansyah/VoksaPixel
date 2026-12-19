@@ -54,9 +54,9 @@ export const Toolbar: React.FC = () => {
             title={`${tool.label} (${tool.shortcut})`}
             aria-label={`${tool.label} (${tool.shortcut})`}
             aria-pressed={active}
-            className={`relative w-8 h-8 rounded flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5c7cfa] transition-colors ${
+            className={`relative w-8 h-8 rounded flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c4511a] transition-colors ${
               active
-                ? 'bg-[#5c7cfa] text-white shadow-sm'
+                ? 'bg-[#c4511a] text-white'
                 : 'text-[#aeb4cd] hover:bg-[#262a37] hover:text-white'
             }`}
           >
@@ -76,7 +76,7 @@ export const Toolbar: React.FC = () => {
         disabled={!canUndo}
         title="Undo (Ctrl+Z)"
         aria-label="Undo"
-        className="w-8 h-8 rounded flex items-center justify-center text-[#aeb4cd] hover:bg-[#262a37] hover:text-white disabled:opacity-30 disabled:pointer-events-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5c7cfa] transition-colors"
+        className="w-8 h-8 rounded flex items-center justify-center text-[#aeb4cd] hover:bg-[#262a37] hover:text-white disabled:opacity-30 disabled:pointer-events-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c4511a] transition-colors"
       >
         <Undo2 size={15} />
       </button>
@@ -87,7 +87,7 @@ export const Toolbar: React.FC = () => {
         disabled={!canRedo}
         title="Redo (Ctrl+Y / Ctrl+Shift+Z)"
         aria-label="Redo"
-        className="w-8 h-8 rounded flex items-center justify-center text-[#aeb4cd] hover:bg-[#262a37] hover:text-white disabled:opacity-30 disabled:pointer-events-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5c7cfa] transition-colors"
+        className="w-8 h-8 rounded flex items-center justify-center text-[#aeb4cd] hover:bg-[#262a37] hover:text-white disabled:opacity-30 disabled:pointer-events-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c4511a] transition-colors"
       >
         <Redo2 size={15} />
       </button>
@@ -100,9 +100,9 @@ export const Toolbar: React.FC = () => {
         aria-pressed={showGrid}
         title="Toggle Pixel Grid (#)"
         aria-label="Toggle Pixel Grid"
-        className={`w-8 h-8 rounded flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5c7cfa] transition-colors ${
+        className={`w-8 h-8 rounded flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c4511a] transition-colors ${
           showGrid
-            ? 'bg-[#5c7cfa]/20 text-[#a5b8ff] border border-[#5c7cfa]/50'
+            ? 'bg-[#c4511a]/20 text-[#f09a56] border border-[#c4511a]/50'
             : 'text-[#aeb4cd] hover:bg-[#262a37] hover:text-white'
         }`}
       >
@@ -115,9 +115,9 @@ export const Toolbar: React.FC = () => {
         aria-pressed={onionSkin}
         title="Toggle Onion Skinning (O)"
         aria-label="Toggle Onion Skinning"
-        className={`w-8 h-8 rounded flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5c7cfa] transition-colors ${
+        className={`w-8 h-8 rounded flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c4511a] transition-colors ${
           onionSkin
-            ? 'bg-[#5c7cfa]/20 text-[#a5b8ff] border border-[#5c7cfa]/50'
+            ? 'bg-[#c4511a]/20 text-[#f09a56] border border-[#c4511a]/50'
             : 'text-[#aeb4cd] hover:bg-[#262a37] hover:text-white'
         }`}
       >

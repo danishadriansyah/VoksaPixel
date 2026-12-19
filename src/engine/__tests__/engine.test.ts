@@ -4,11 +4,20 @@ import { describe, expect, it } from 'vitest';
 import { applyCommands, createProject } from '../commandDispatcher';
 import { computeSpritesheetLayout, getEnabledFrameIndices } from '../exporters';
 import { buildGeminiGeneratePayload, parseGeminiCommandsResponse } from '../geminiClient';
-import { DEFAULT_AI_SETTINGS, GEMINI_MODEL_PRESETS, resolveEffectiveModel } from '../../types/ai';
+import {
+  buildMcpHttpEndpointUrl,
+  buildMcpWebSocketUrl,
+  DEFAULT_AI_SETTINGS,
+  GEMINI_MODEL_PRESETS,
+  maskUrlSecrets,
+  resolveEffectiveModel,
+} from '../../types/ai';
 import { bresenhamLine, computeFloodFillIndices, hexToHsl, hslToHex, rectanglePixels } from '../pixelMath';
 import {
+  getDefaultSandboxScaleOption,
   getEnabledFramesInRange,
   resolvePlatformerAnimation,
+  resolveSandboxScale,
   resolveTopDownAnimation,
   stepPlatformerEntity,
   stepTopDownEntity,
@@ -605,5 +614,88 @@ describe('rectangular canvas, resize, palettes & frame mute upgrades', () => {
       { name: 'idle', from: 0, to: 0 },
       { name: 'walk', from: 1, to: 2 },
     ]);
+  });
+
+  it('executes DRAW_RECT (filled and outline) with bounds clipping and syncs palettePresetId on undo/redo', () => {
+    const store = useEditorStore.getState();
+    store.createNewProject(10, 6, 'RectAndPalette');
+    const layerId = useEditorStore.getState().activeLayerId;
+
+    // Filled rect clipped past right/bottom edges
+    const ok = useEditorStore.getState().executeCommands([
+      {
+        type: 'DRAW_RECT',
+        layerId,
+        frameIndex: 0,
+        x: 8,
+        y: 4,
+        width: 5,
+        height: 5,
+        color: '#ff004d',
+        filled: true,
+      },
+      {
+        type: 'DRAW_RECT',
+        layerId,
+        frameIndex: 0,
+        x: 0,
+        y: 0,
+        width: 3,
+        height: 3,
+        color: '#00e436',
+        filled: false,
+      },
+    ]);
+    expect(ok).toBe(true);
+    const px = useEditorStore.getState().project.layers[0].frames[0].cel.pixels;
+    expect(px[4 * 10 + 8]).toBe('#ff004d');
+    expect(px[5 * 10 + 9]).toBe('#ff004d');
+    expect(px[0 * 10 + 0]).toBe('#00e436');
+    expect(px[1 * 10 + 1]).toBeNull(); // outline hollow center
+
+    // Switch palette preset then undo/redo -> palettePresetId stays in sync
+    useEditorStore.getState().applyPalettePreset('game-boy-4');
+    expect(useEditorStore.getState().palettePresetId).toBe('game-boy-4');
+    useEditorStore.getState().undo();
+    expect(useEditorStore.getState().palettePresetId).toBe('endesga-32');
+    useEditorStore.getState().redo();
+    expect(useEditorStore.getState().palettePresetId).toBe('game-boy-4');
+  });
+
+  it('picks safe non-overflowing sandbox scales for wide and huge canvases', () => {
+    expect(getDefaultSandboxScaleOption(16, 16)).toBe(3);
+    expect(getDefaultSandboxScaleOption(48, 48)).toBe(2);
+    expect(getDefaultSandboxScaleOption(320, 180)).toBe(1);
+    expect(getDefaultSandboxScaleOption(512, 512)).toBe('fit');
+
+    const fitWide = resolveSandboxScale(320, 180, 'fit');
+    expect(320 * fitWide).toBeLessThanOrEqual(640 - 48);
+    expect(180 * fitWide).toBeLessThanOrEqual(336 - 36);
+
+    const fitHuge = resolveSandboxScale(512, 512, 'fit');
+    expect(512 * fitHuge).toBeLessThanOrEqual(336 - 36);
+  });
+
+  it('normalizes Cloudflare Worker MCP URLs with token/session and masks secrets cleanly', () => {
+    const wsUrl = buildMcpWebSocketUrl(
+      'https://pixelforge-mcp-bridge.demo.workers.dev',
+      'sec_12345',
+      'my tab!'
+    );
+    expect(wsUrl).toBe(
+      'wss://pixelforge-mcp-bridge.demo.workers.dev/ws?token=sec_12345&session=mytab'
+    );
+
+    const httpUrl = buildMcpHttpEndpointUrl(wsUrl, 'sec_12345', 'my tab!');
+    expect(httpUrl).toBe(
+      'https://pixelforge-mcp-bridge.demo.workers.dev/mcp?token=sec_12345&session=mytab'
+    );
+
+    expect(maskUrlSecrets(wsUrl)).not.toContain('sec_12345');
+    expect(maskUrlSecrets(wsUrl)).toContain('token=');
+
+    // Local dual-port bridge remains unchanged without token
+    expect(buildMcpWebSocketUrl('ws://localhost:8765', '', 'default')).toBe('ws://localhost:8765/');
+    expect(buildMcpHttpEndpointUrl('ws://localhost:8765', '', 'default')).toBeNull();
   });
 });

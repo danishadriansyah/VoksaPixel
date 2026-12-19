@@ -6,6 +6,7 @@ package-lock.json
 dist/
 *.tsbuildinfo
 .vite/
+.wrangler/
 coverage/
 
 # Local AI agent skill references
@@ -15,6 +16,7 @@ skills/
 .env
 .env.*
 !.env.example
+.dev.vars
 
 # Logs & debug files
 npm-debug.log*

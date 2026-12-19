@@ -83,6 +83,18 @@ export type CanvasCommand =
       force?: boolean;
     }
   | {
+      type: 'DRAW_RECT';
+      layerId: string;
+      frameIndex: number;
+      x: number;
+      y: number;
+      width: number;
+      height: number;
+      color: PixelColor;
+      filled?: boolean;
+      force?: boolean;
+    }
+  | {
       type: 'SET_PALETTE';
       colors: string[];
       mode?: 'replace' | 'append';

@@ -162,16 +162,16 @@ const PaletteManagerDialog: React.FC = () => {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-xs p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="palette-manager-title"
     >
-      <div className="w-full max-w-3xl rounded-lg border border-[#34384a] bg-[#1c1e27] shadow-2xl overflow-hidden flex flex-col max-h-[88vh]">
+      <div className="w-full max-w-3xl rounded-lg border border-[#383c4a] bg-[#1c1e27] overflow-hidden flex flex-col max-h-[88vh]">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-[#2a2d3a] bg-[#21242f] px-4 py-3">
           <div className="flex items-center gap-2">
-            <Palette size={16} className="text-[#748ffc]" />
+            <Palette size={16} className="text-[#f09a56]" />
             <h2 id="palette-manager-title" className="text-sm font-semibold text-white">
               Palette Manager
             </h2>
@@ -180,7 +180,7 @@ const PaletteManagerDialog: React.FC = () => {
             type="button"
             onClick={() => setShow(false)}
             aria-label="Close Palette Manager"
-            className="rounded p-1 text-[#9ca3bc] hover:bg-[#2d3140] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5c7cfa]"
+            className="rounded p-1 text-[#9ca3bc] hover:bg-[#2d3140] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c4511a]"
           >
             <X size={15} />
           </button>
@@ -198,12 +198,12 @@ const PaletteManagerDialog: React.FC = () => {
                 value={newPaletteName}
                 onChange={(e) => setNewPaletteName(e.target.value)}
                 placeholder="New custom palette..."
-                className="flex-1 min-w-0 rounded border border-[#323648] bg-[#11131a] px-2 py-1 text-xs text-white focus:border-[#5c7cfa] focus:outline-none"
+                className="flex-1 min-w-0 rounded border border-[#323648] bg-[#11131a] px-2 py-1 text-xs text-white focus:border-[#c4511a] focus:outline-none"
               />
               <button
                 type="submit"
                 title="Create New Custom Palette"
-                className="rounded bg-[#5c7cfa] p-1.5 text-white hover:bg-[#4c6ef5]"
+                className="rounded bg-[#c4511a] p-1.5 text-white hover:bg-[#a94314]"
               >
                 <Plus size={13} />
               </button>
@@ -252,7 +252,7 @@ const PaletteManagerDialog: React.FC = () => {
                           }}
                           className={`flex items-center justify-between gap-2 rounded border px-2 py-1.5 text-left text-xs transition-colors ${
                             selected
-                              ? 'border-[#5c7cfa] bg-[#5c7cfa]/20 text-white'
+                              ? 'border-[#c4511a] bg-[#c4511a]/20 text-white'
                               : 'border-transparent bg-[#1c1f29] text-[#cfd4e8] hover:bg-[#252936]'
                           }`}
                         >
@@ -287,7 +287,7 @@ const PaletteManagerDialog: React.FC = () => {
                         }}
                         className={`flex items-center justify-between gap-2 rounded border px-2 py-1.5 text-left text-xs transition-colors ${
                           selected
-                            ? 'border-[#5c7cfa] bg-[#5c7cfa]/20 text-white'
+                            ? 'border-[#c4511a] bg-[#c4511a]/20 text-white'
                             : 'border-transparent bg-[#1a1d26] text-[#cfd4e8] hover:bg-[#252936]'
                         }`}
                       >
@@ -325,7 +325,7 @@ const PaletteManagerDialog: React.FC = () => {
                       }
                       if (e.key === 'Escape') setEditingNameId(null);
                     }}
-                    className="rounded border border-[#5c7cfa] bg-[#12141b] px-2 py-1 text-sm text-white focus:outline-none"
+                    className="rounded border border-[#c4511a] bg-[#12141b] px-2 py-1 text-sm text-white focus:outline-none"
                   />
                 ) : (
                   <>
@@ -379,7 +379,7 @@ const PaletteManagerDialog: React.FC = () => {
             </div>
 
             {!isCustom && (
-              <div className="rounded border border-[#3b4464] bg-[#1d2233] px-3 py-2 text-[11px] text-[#c5d1ff]">
+              <div className="rounded border border-[#6e452b] bg-[#261d18] px-3 py-2 text-[11px] text-[#f7bc86]">
                 Built-in presets are read-only templates. Click <strong>Duplicate to Custom</strong> to add, edit, remove, or reorder swatches.
               </div>
             )}
@@ -400,7 +400,7 @@ const PaletteManagerDialog: React.FC = () => {
                       title={`${hex.toUpperCase()} (#${idx + 1})`}
                       className={`aspect-square rounded-sm border transition-transform hover:scale-105 ${
                         selected
-                          ? 'border-white ring-2 ring-[#5c7cfa] scale-105 z-10'
+                          ? 'border-white ring-2 ring-[#c4511a] scale-105 z-10'
                           : 'border-black/40'
                       }`}
                       style={{ backgroundColor: hex }}
@@ -458,12 +458,12 @@ const PaletteManagerDialog: React.FC = () => {
                     onChange={(e) => setHexInput(e.target.value)}
                     placeholder="#ff004d"
                     maxLength={7}
-                    className="w-20 rounded border border-[#323648] bg-[#11131a] px-2 py-1 font-mono text-xs text-white focus:border-[#5c7cfa] focus:outline-none"
+                    className="w-20 rounded border border-[#323648] bg-[#11131a] px-2 py-1 font-mono text-xs text-white focus:border-[#c4511a] focus:outline-none"
                   />
                   <button
                     type="button"
                     onClick={handleAddSwatch}
-                    className="flex items-center gap-1 rounded bg-[#5c7cfa] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#4c6ef5]"
+                    className="flex items-center gap-1 rounded bg-[#c4511a] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#a94314]"
                   >
                     <Plus size={12} />
                     <span>Add Hex</span>
@@ -496,7 +496,7 @@ const PaletteManagerDialog: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setShow(false)}
-                className="rounded bg-[#5c7cfa] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#4c6ef5]"
+                className="rounded bg-[#c4511a] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#a94314]"
               >
                 Done
               </button>

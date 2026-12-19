@@ -21,7 +21,7 @@ import { useEditorStore } from '../store/useEditorStore';
 import type { FrameTag } from '../types/editor';
 
 const TAG_COLORS = [
-  '#5c7cfa',
+  '#c4511a',
   '#20c997',
   '#fcc419',
   '#ff6b6b',
@@ -278,7 +278,7 @@ export const TimelinePanel: React.FC = () => {
               className={`px-2.5 py-1 flex items-center gap-1 text-xs font-medium transition-colors ${
                 isPlaying
                   ? 'bg-[#e03131]/90 text-white hover:bg-[#e03131]'
-                  : 'bg-[#5c7cfa] text-white hover:bg-[#4c6ef5]'
+                  : 'bg-[#c4511a] text-white hover:bg-[#a94314]'
               }`}
             >
               {isPlaying ? <Pause size={12} /> : <Play size={12} />}
@@ -305,7 +305,7 @@ export const TimelinePanel: React.FC = () => {
               max={24}
               value={fps}
               onChange={(e) => setFps(Number(e.target.value))}
-              className="w-16 h-1.5 accent-[#5c7cfa] cursor-pointer"
+              className="w-16 h-1.5 accent-[#c4511a] cursor-pointer"
             />
             <span className="w-5 text-right text-[11px] font-mono text-[#eef1fa]">
               {fps}
@@ -318,9 +318,9 @@ export const TimelinePanel: React.FC = () => {
             onClick={toggleOnionSkin}
             aria-pressed={onionSkin}
             title="Onion Skinning (Prev Frame: Red, Next Frame: Blue)"
-            className={`flex items-center gap-1.5 rounded border px-2.5 py-1 text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5c7cfa] ${
+            className={`flex items-center gap-1.5 rounded border px-2.5 py-1 text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c4511a] ${
               onionSkin
-                ? 'bg-[#5c7cfa]/20 border-[#5c7cfa]/60 text-[#b5c5ff]'
+                ? 'bg-[#c4511a]/20 border-[#c4511a]/60 text-[#f7bc86]'
                 : 'bg-[#15171f] border-[#2f3344] text-[#aeb4cd] hover:text-white hover:border-[#454b64]'
             }`}
           >
@@ -372,7 +372,7 @@ export const TimelinePanel: React.FC = () => {
             type="button"
             onClick={openCreateTagDialog}
             title="Create Animation Tag for selected frame range (drag or Shift+Click frame numbers)"
-            className="flex items-center gap-1 rounded border border-[#44507a] bg-[#242c44] px-2.5 py-1 text-[11px] text-[#c5d1ff] hover:bg-[#2f3959] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5c7cfa] transition-colors"
+            className="flex items-center gap-1 rounded border border-[#734227] bg-[#2a1f1a] px-2.5 py-1 text-[11px] text-[#f7bc86] hover:bg-[#382720] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c4511a] transition-colors"
           >
             <Tag size={11} />
             <span>
@@ -521,9 +521,9 @@ export const TimelinePanel: React.FC = () => {
                     key={frame.id}
                     className={`w-11 min-w-11 border-b border-r border-[#272a36] p-0 select-none transition-colors ${
                       isActiveCol
-                        ? 'bg-[#5c7cfa]/35 text-white'
+                        ? 'bg-[#c4511a]/35 text-white'
                         : inRange
-                        ? 'bg-[#5c7cfa]/15 text-[#c7d4ff]'
+                        ? 'bg-[#c4511a]/15 text-[#f7bc86]'
                         : !isEnabled
                         ? 'bg-[#14161d] text-[#7c829b] opacity-60'
                         : 'text-[#aeb4cd] hover:bg-[#252836] hover:text-white'
@@ -577,7 +577,7 @@ export const TimelinePanel: React.FC = () => {
                             : 'Frame Muted (click to re-enable)'
                         }
                         className={`rounded p-0.5 hover:bg-black/30 ${
-                          isEnabled ? 'text-[#91a7ff]' : 'text-[#848aa6]'
+                          isEnabled ? 'text-[#f09a56]' : 'text-[#848aa6]'
                         }`}
                       >
                         {isEnabled ? <Eye size={10} /> : <EyeOff size={10} />}
@@ -598,7 +598,7 @@ export const TimelinePanel: React.FC = () => {
                   <td
                     className={`sticky left-0 z-10 border-b border-r border-[#272a36] p-0 max-w-36 transition-colors ${
                       isLayerActive
-                        ? 'bg-[#2a3149] text-white font-medium'
+                        ? 'bg-[#2c221d] text-white font-medium'
                         : 'bg-[#1a1c24] text-[#aeb4cd] hover:bg-[#222531]'
                     }`}
                   >
@@ -625,7 +625,7 @@ export const TimelinePanel: React.FC = () => {
                         key={`${layer.id}:${frame.id}`}
                         className={`border-b border-r border-[#252834] p-0 text-center transition-colors ${
                           isActiveCell
-                            ? 'bg-[#5c7cfa]/35 ring-1 ring-inset ring-[#748ffc]'
+                            ? 'bg-[#c4511a]/35 ring-1 ring-inset ring-[#f09a56]'
                             : isActiveFrame
                             ? 'bg-[#252837]/75 hover:bg-[#2e3244]'
                             : !isEnabled
@@ -651,7 +651,7 @@ export const TimelinePanel: React.FC = () => {
                               hasPixels
                                 ? isActiveCell
                                   ? 'bg-white scale-110'
-                                  : 'bg-[#91a7ff]'
+                                  : 'bg-[#f09a56]'
                                 : 'border border-[#5a617a]'
                             }`}
                           />
@@ -678,11 +678,11 @@ export const TimelinePanel: React.FC = () => {
         >
           <form
             onSubmit={submitTagDialog}
-            className="w-full max-w-sm rounded-lg border border-[#34384a] bg-[#1c1e27] shadow-2xl overflow-hidden"
+            className="w-full max-w-sm rounded-lg border border-[#383c4a] bg-[#1c1e27] overflow-hidden"
           >
             <div className="flex items-center justify-between border-b border-[#2a2d3a] bg-[#21242f] px-3.5 py-2.5">
               <div className="flex items-center gap-2">
-                <Tag size={14} className="text-[#748ffc]" />
+                <Tag size={14} className="text-[#f09a56]" />
                 <span id="tag-dialog-title" className="text-xs font-semibold text-white">
                   {tagDialog.mode === 'create' ? 'Create Animation Tag' : 'Edit Animation Tag'}
                 </span>
@@ -708,7 +708,7 @@ export const TimelinePanel: React.FC = () => {
                     setTagDialog((d) => (d ? { ...d, name: e.target.value } : d))
                   }
                   placeholder="e.g. idle, walk, jump, attack"
-                  className="rounded border border-[#323648] bg-[#14161d] px-2.5 py-1.5 text-white focus:border-[#5c7cfa] focus:outline-none"
+                  className="rounded border border-[#323648] bg-[#14161d] px-2.5 py-1.5 text-white focus:border-[#c4511a] focus:outline-none"
                 />
                 <div className="flex flex-wrap gap-1 mt-1">
                   {TAG_SUGGESTIONS.map((preset) => (
@@ -720,7 +720,7 @@ export const TimelinePanel: React.FC = () => {
                       }
                       className={`rounded px-1.5 py-0.5 text-[10px] font-mono border transition-colors ${
                         tagDialog.name === preset
-                          ? 'bg-[#5c7cfa]/25 border-[#5c7cfa] text-white'
+                          ? 'bg-[#c4511a]/25 border-[#c4511a] text-white'
                           : 'bg-[#161820] border-[#2c3040] text-[#9ca3bc] hover:text-white'
                       }`}
                     >
@@ -748,7 +748,7 @@ export const TimelinePanel: React.FC = () => {
                           : d
                       )
                     }
-                    className="rounded border border-[#323648] bg-[#14161d] px-2.5 py-1 font-mono text-white focus:border-[#5c7cfa] focus:outline-none"
+                    className="rounded border border-[#323648] bg-[#14161d] px-2.5 py-1 font-mono text-white focus:border-[#c4511a] focus:outline-none"
                   />
                 </div>
                 <div className="flex flex-col gap-1">
@@ -768,7 +768,7 @@ export const TimelinePanel: React.FC = () => {
                           : d
                       )
                     }
-                    className="rounded border border-[#323648] bg-[#14161d] px-2.5 py-1 font-mono text-white focus:border-[#5c7cfa] focus:outline-none"
+                    className="rounded border border-[#323648] bg-[#14161d] px-2.5 py-1 font-mono text-white focus:border-[#c4511a] focus:outline-none"
                   />
                 </div>
               </div>
@@ -831,7 +831,7 @@ export const TimelinePanel: React.FC = () => {
                   </button>
                   <button
                     type="submit"
-                    className="rounded bg-[#5c7cfa] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#4c6ef5]"
+                    className="rounded bg-[#c4511a] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#a94314]"
                   >
                     {tagDialog.mode === 'create' ? 'Create Tag' : 'Save'}
                   </button>

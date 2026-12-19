@@ -1,61 +1,43 @@
 # Pixelforge Studio — Cloudflare Workers MCP Bridge (`cf-worker/`)
 
-Backend cloud gratis (\$0, tanpa kartu kredit, 0 detik cold start) menggunakan **Cloudflare Workers + Durable Objects (SQLite + WebSocket Hibernation)** agar kamu bisa memakai **Pixelforge Studio di Netlify + Gemini Web Developer Mode** tanpa perlu membuka VS Code atau terminal lokal lagi.
+A free-tier (\$0, no credit card, 0-second cold start) cloud bridge powered by **Cloudflare Workers + Durable Objects (SQLite + WebSocket Hibernation)**. Connects a hosted **Pixelforge Studio** frontend (e.g. Netlify) directly to **Gemini Web Developer Mode** with no local terminal required.
 
-## Keamanan & Isolasi Multi-User
-- **Tidak ada token atau URL pribadi yang disimpan di Git.**
-- Worker ini **fail-closed**: semua request ke `/mcp` dan `/ws` ditolak (`503` / `401`) sampai kamu memasang secret `MCP_AUTH_TOKEN` milikmu sendiri di akun Cloudflare-mu.
-- Parameter `?session=<nama>` mengisolasi setiap sesi ke Durable Object tersendiri.
+## Security & Session Isolation
+- **Fail-closed by default:** Requests to `/mcp` and `/ws` return `503` until `MCP_AUTH_TOKEN` is configured as a Cloudflare Secret, and `401` on invalid/missing tokens (validated with constant-time comparison).
+- **Per-session isolation:** `?session=<id>` routes each session to its own Durable Object (`idFromName(sessionId)`).
+- **Zero persistent artwork storage:** Pixel data is relayed in memory over WebSockets and never persisted to server logs.
 
 ---
 
-## Cara Deploy Gratis (Sekali Setup)
+## Deploy Instructions
 
-### Cara 1 — Lewat Terminal (Paling Cepat, ~1 Menit)
-1. Buat akun gratis di [dash.cloudflare.com](https://dash.cloudflare.com/) (tanpa kartu kredit).
-2. Di folder `cf-worker/`, install `wrangler` lalu login Cloudflare:
-   ```bash
-   cd cf-worker
-   npm install
-   npx wrangler login
-   ```
-3. Deploy Worker + Durable Object SQLite:
-   ```bash
-   npm run deploy
-   ```
-   Catat URL yang muncul, misalnya:
-   ```text
-   https://pixelforge-mcp-bridge.<subdomain-kamu>.workers.dev
-   ```
-4. Buat password rahasia buatanmu sendiri (mis. string acak 32 karakter) dan simpan sebagai Cloudflare Secret:
-   ```bash
-   npx wrangler secret put MCP_AUTH_TOKEN
-   ```
-
-### Cara 2 — Otomatis dari GitHub (Cloudflare Dashboard)
-1. Push repo ke GitHub.
-2. Buka **Cloudflare Dashboard → Workers & Pages → Create → Workers → Connect to Git**.
-3. Pilih repo ini, lalu atur:
-   - **Root directory:** `cf-worker`
-   - **Build command:** *(kosongkan atau `npm run typecheck`)*
+### Option 1 — Cloudflare Dashboard (Git Auto-Deploy)
+1. Push your fork/repo to GitHub.
+2. Open **Cloudflare Dashboard → Workers & Pages → Create application → From Git repository**.
+3. Select your repository and configure:
+   - **Project name:** `pixelforge-mcp-bridge`
+   - **Build command:** *(leave blank)*
    - **Deploy command:** `npx wrangler deploy`
-4. Setelah ter-deploy, buka Worker kamu → **Settings → Variables and Secrets → Add** → pilih tipe **Secret**, nama **`MCP_AUTH_TOKEN`**, isi password rahasia buatanmu, lalu **Deploy**.
+   - **Advanced settings → Path:** `/cf-worker`
+   - **Protect with Cloudflare Access:** `OFF`
+4. Click **Deploy**.
+5. Open your Worker → **Settings → Variables and Secrets → Add**:
+   - **Key:** `MCP_AUTH_TOKEN`
+   - **Value:** your own strong random secret string
+   - Check **Secret** ✓ → click **Add variable and deploy**.
+
+### Option 2 — Wrangler CLI
+```bash
+cd cf-worker
+npm install
+npx wrangler login
+npm run deploy
+npx wrangler secret put MCP_AUTH_TOKEN
+```
 
 ---
-
-## Menghubungkan ke Netlify & Gemini Web
-
-1. **Di aplikasi Pixelforge Studio (Netlify):**
-   - Buka **AI Settings → MCP Bridge (Gemini Web)**.
-   - Isi **WebSocket Bridge URL**: `wss://pixelforge-mcp-bridge.<subdomain-kamu>.workers.dev/ws` *(atau cukup tempel `https://...workers.dev` — aplikasi otomatis mengonversinya ke `wss://.../ws`)*.
-   - Isi **Bridge Secret Token**: token `MCP_AUTH_TOKEN` yang tadi kamu simpan di Cloudflare.
-   - Biarkan **Session ID** `default` (atau ubah jika ingin memisahkan 2 tab).
-   - Klik **Connect** sampai status hijau (`Connected`). Data ini tersimpan hanya di `localStorage` browsermu.
-2. **Di Gemini Web Developer Mode:**
-   - Salin **Gemini Web MCP URL** dari tombol copy di **AI Settings → MCP Bridge** (formatnya `https://pixelforge-mcp-bridge.<subdomain-kamu>.workers.dev/mcp?token=<TOKEN>&session=default`).
-   - Buka Gemini Web → **Choose an app → + Create new**, tempel URL tersebut, lalu simpan.
 
 ## Endpoints
-- `GET /health` — cek status Worker (tanpa membocorkan info sesi jika tanpa token).
-- `GET /ws?token=<TOKEN>&session=<ID>` — koneksi WebSocket dari browser Pixelforge Studio.
-- `POST /mcp?token=<TOKEN>&session=<ID>` — endpoint Streamable HTTP MCP JSON-RPC untuk Gemini Web (mendukung `Authorization: Bearer <TOKEN>` maupun `?token=`).
+- `GET /health` — public health check (never leaks session/client data unless authenticated).
+- `GET /ws?token=<TOKEN>&session=<ID>` — WebSocket connection from Pixelforge Studio in the browser (handles `"ping"`/`"pong"` via WebSocket Hibernation auto-response).
+- `POST /mcp?token=<TOKEN>&session=<ID>` — Streamable HTTP MCP JSON-RPC 2.0 endpoint for Gemini Web Developer Mode (accepts either `?token=` or `Authorization: Bearer <TOKEN>`).

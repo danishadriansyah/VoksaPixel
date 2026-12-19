@@ -1,4 +1,12 @@
-import type { GridPoint, PixelColor } from '../types/editor';
+import type {
+  Cel,
+  GridPoint,
+  PixelBuffer,
+  PixelColor,
+  PixelPoint,
+  SelectionRect,
+  SymmetryConfig,
+} from '../types/editor';
 
 const rgbaCache = new Map<string, [number, number, number, number]>();
 
@@ -181,6 +189,251 @@ export function rectanglePixels(
     }
   }
   return points;
+}
+
+/**
+ * Generates integer pixel coordinates for an axis-aligned ellipse inside bounding box (x0, y0)..(x1, y1).
+ */
+export function ellipsePixels(
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number,
+  filled = false
+): GridPoint[] {
+  const minX = Math.min(Math.trunc(x0), Math.trunc(x1));
+  const maxX = Math.max(Math.trunc(x0), Math.trunc(x1));
+  const minY = Math.min(Math.trunc(y0), Math.trunc(y1));
+  const maxY = Math.max(Math.trunc(y0), Math.trunc(y1));
+  const w = maxX - minX + 1;
+  const h = maxY - minY + 1;
+
+  if (w <= 2 || h <= 2) {
+    return rectanglePixels(minX, minY, maxX, maxY, true);
+  }
+
+  const cx = (minX + maxX) / 2;
+  const cy = (minY + maxY) / 2;
+  const rx = w / 2;
+  const ry = h / 2;
+  const inside = new Uint8Array(w * h);
+
+  for (let py = 0; py < h; py++) {
+    const dy = (minY + py - cy) / ry;
+    const dy2 = dy * dy;
+    for (let px = 0; px < w; px++) {
+      const dx = (minX + px - cx) / rx;
+      if (dx * dx + dy2 <= 1.0) {
+        inside[py * w + px] = 1;
+      }
+    }
+  }
+
+  const points: GridPoint[] = [];
+  for (let py = 0; py < h; py++) {
+    for (let px = 0; px < w; px++) {
+      const idx = py * w + px;
+      if (!inside[idx]) continue;
+      if (filled) {
+        points.push({ x: minX + px, y: minY + py });
+      } else {
+        const onEdge =
+          px === 0 ||
+          px === w - 1 ||
+          py === 0 ||
+          py === h - 1 ||
+          !inside[idx - 1] ||
+          !inside[idx + 1] ||
+          !inside[idx - w] ||
+          !inside[idx + w];
+        if (onEdge) {
+          points.push({ x: minX + px, y: minY + py });
+        }
+      }
+    }
+  }
+  return points;
+}
+
+/**
+ * Constrains drag endpoint to a 1:1 square/circle bounding box (Illustrator/CorelDRAW Shift behavior).
+ */
+export function constrainSquareEnd(
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number
+): GridPoint {
+  const dx = Math.trunc(x1) - Math.trunc(x0);
+  const dy = Math.trunc(y1) - Math.trunc(y0);
+  const side = Math.max(Math.abs(dx), Math.abs(dy));
+  return {
+    x: Math.trunc(x0) + (dx < 0 ? -side : side),
+    y: Math.trunc(y0) + (dy < 0 ? -side : side),
+  };
+}
+
+/**
+ * Snaps a line endpoint to the nearest 45-degree increment (0°, 45°, 90°, ...).
+ */
+export function constrainLine45End(
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number
+): GridPoint {
+  const sx = Math.trunc(x0);
+  const sy = Math.trunc(y0);
+  const dx = Math.trunc(x1) - sx;
+  const dy = Math.trunc(y1) - sy;
+  if (dx === 0 && dy === 0) return { x: sx, y: sy };
+
+  const angle = Math.atan2(dy, dx);
+  const snapped = Math.round(angle / (Math.PI / 4)) * (Math.PI / 4);
+  const dist = Math.hypot(dx, dy);
+  const cos = Math.cos(snapped);
+  const sin = Math.sin(snapped);
+
+  // For exact 45° diagonals keep equal |dx| == |dy| so Bresenham renders a true 1:1 diagonal
+  if (Math.abs(Math.abs(cos) - Math.abs(sin)) < 0.01) {
+    const step = Math.round(dist / Math.SQRT2);
+    return {
+      x: sx + (cos >= 0 ? step : -step),
+      y: sy + (sin >= 0 ? step : -step),
+    };
+  }
+  return {
+    x: sx + Math.round(cos * dist),
+    y: sy + Math.round(sin * dist),
+  };
+}
+
+/**
+ * Expands pixel edits across active horizontal/vertical canvas symmetry axes.
+ */
+export function expandSymmetricPixels(
+  pixels: PixelPoint[],
+  canvasW: number,
+  canvasH: number,
+  symmetry: SymmetryConfig
+): PixelPoint[] {
+  if (!symmetry.horizontal && !symmetry.vertical) return pixels;
+
+  const map = new Map<string, PixelPoint>();
+  const add = (x: number, y: number, color: PixelColor) => {
+    if (x < 0 || x >= canvasW || y < 0 || y >= canvasH) return;
+    map.set(`${x},${y}`, { x, y, color });
+  };
+
+  for (let i = 0; i < pixels.length; i++) {
+    const { x, y, color } = pixels[i];
+    const mx = canvasW - 1 - x;
+    const my = canvasH - 1 - y;
+    add(x, y, color);
+    if (symmetry.horizontal) add(mx, y, color);
+    if (symmetry.vertical) add(x, my, color);
+    if (symmetry.horizontal && symmetry.vertical) add(mx, my, color);
+  }
+  return Array.from(map.values());
+}
+
+/**
+ * Extracts a rectangular pixel buffer from a Cel.
+ */
+export function extractPixelBuffer(cel: Cel, rect: SelectionRect): PixelBuffer {
+  const width = Math.max(1, Math.trunc(rect.width));
+  const height = Math.max(1, Math.trunc(rect.height));
+  const rx = Math.trunc(rect.x);
+  const ry = Math.trunc(rect.y);
+  const pixels = new Array<PixelColor>(width * height).fill(null);
+
+  for (let py = 0; py < height; py++) {
+    const sy = ry + py;
+    if (sy < 0 || sy >= cel.height) continue;
+    for (let px = 0; px < width; px++) {
+      const sx = rx + px;
+      if (sx < 0 || sx >= cel.width) continue;
+      pixels[py * width + px] = cel.pixels[sy * cel.width + sx] ?? null;
+    }
+  }
+  return { width, height, pixels };
+}
+
+/**
+ * Scales a pixel buffer using crisp nearest-neighbor resampling (zero blur).
+ */
+export function scalePixelBufferNearest(
+  srcPixels: PixelColor[],
+  srcW: number,
+  srcH: number,
+  dstW: number,
+  dstH: number
+): PixelColor[] {
+  const safeDstW = Math.max(1, Math.trunc(dstW));
+  const safeDstH = Math.max(1, Math.trunc(dstH));
+  if (safeDstW === srcW && safeDstH === srcH) {
+    return srcPixels.slice();
+  }
+
+  const out = new Array<PixelColor>(safeDstW * safeDstH).fill(null);
+  for (let y = 0; y < safeDstH; y++) {
+    const sy = Math.min(srcH - 1, Math.floor((y * srcH) / safeDstH));
+    for (let x = 0; x < safeDstW; x++) {
+      const sx = Math.min(srcW - 1, Math.floor((x * srcW) / safeDstW));
+      out[y * safeDstW + x] = srcPixels[sy * srcW + sx] ?? null;
+    }
+  }
+  return out;
+}
+
+/**
+ * Flips a pixel buffer horizontally or vertically.
+ */
+export function flipPixelBuffer(
+  srcPixels: PixelColor[],
+  width: number,
+  height: number,
+  axis: 'horizontal' | 'vertical'
+): PixelColor[] {
+  const out = new Array<PixelColor>(width * height).fill(null);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const nx = axis === 'horizontal' ? width - 1 - x : x;
+      const ny = axis === 'vertical' ? height - 1 - y : y;
+      out[ny * width + nx] = srcPixels[y * width + x] ?? null;
+    }
+  }
+  return out;
+}
+
+/**
+ * Rotates a pixel buffer 90 degrees clockwise or counter-clockwise.
+ */
+export function rotatePixelBuffer90(
+  srcPixels: PixelColor[],
+  width: number,
+  height: number,
+  direction: 'cw' | 'ccw'
+): PixelBuffer {
+  const nextW = height;
+  const nextH = width;
+  const out = new Array<PixelColor>(nextW * nextH).fill(null);
+
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const color = srcPixels[y * width + x] ?? null;
+      if (direction === 'cw') {
+        const nx = height - 1 - y;
+        const ny = x;
+        out[ny * nextW + nx] = color;
+      } else {
+        const nx = y;
+        const ny = width - 1 - x;
+        out[ny * nextW + nx] = color;
+      }
+    }
+  }
+  return { width: nextW, height: nextH, pixels: out };
 }
 
 /**

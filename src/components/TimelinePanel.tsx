@@ -268,22 +268,22 @@ export const TimelinePanel: React.FC = () => {
   const enabledCount = project.frames.filter((f) => f.enabled !== false).length;
 
   return (
-    <section className="relative h-56 shrink-0 border-t border-[#292c38] bg-[#181a22] flex flex-col overflow-hidden">
-      {/* Timeline Header Bar — Clean Spacing & Zero Cramped Overlaps */}
-      <div className="min-h-10 shrink-0 border-b border-[#292c38] bg-[#1d1f28] px-3 py-1.5 flex flex-wrap items-center justify-between gap-2">
+    <section className="relative h-52 shrink-0 border-t border-pf-border bg-pf-bar flex flex-col overflow-hidden">
+      {/* Timeline Header Bar — Stitch Pro Studio Compact */}
+      <div className="min-h-9 shrink-0 border-b border-pf-border bg-pf-panel px-3 py-1 flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-[#aeb4cd] mr-1">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-pf-muted mr-0.5">
             Timeline
           </span>
 
-          {/* Playback Controls */}
-          <div className="flex items-center rounded border border-[#323647] bg-[#15171f] overflow-hidden">
+          {/* Segmented Playback Controls */}
+          <div className="flex items-center rounded border border-pf-border bg-pf-well p-0.5 gap-0.5">
             <button
               type="button"
               onClick={() => stepFrame(-1)}
               title="Previous Frame (<)"
               aria-label="Previous Frame"
-              className="p-1.5 text-[#cfd4e8] hover:bg-[#272a38] hover:text-white transition-colors"
+              className="rounded-[3px] p-1 text-pf-text hover:bg-pf-elevated transition-colors duration-100"
             >
               <ChevronLeft size={13} />
             </button>
@@ -291,10 +291,10 @@ export const TimelinePanel: React.FC = () => {
               type="button"
               onClick={togglePlaying}
               title={isPlaying ? 'Pause Animation (Enter)' : 'Play Animation (Enter)'}
-              className={`px-2.5 py-1 flex items-center gap-1 text-xs font-medium transition-colors ${
+              className={`rounded-[3px] px-2.5 py-0.5 flex items-center gap-1 text-xs font-semibold transition-colors duration-100 ${
                 isPlaying
-                  ? 'bg-[#e03131]/90 text-white hover:bg-[#e03131]'
-                  : 'bg-[#c4511a] text-white hover:bg-[#a94314]'
+                  ? 'bg-pf-danger text-pf-well hover:opacity-90'
+                  : 'bg-pf-copper text-pf-copper-ink hover:bg-pf-copper-hi'
               }`}
             >
               {isPlaying ? <Pause size={12} /> : <Play size={12} />}
@@ -305,15 +305,17 @@ export const TimelinePanel: React.FC = () => {
               onClick={() => stepFrame(1)}
               title="Next Frame (>)"
               aria-label="Next Frame"
-              className="p-1.5 text-[#cfd4e8] hover:bg-[#272a38] hover:text-white transition-colors"
+              className="rounded-[3px] p-1 text-pf-text hover:bg-pf-elevated transition-colors duration-100"
             >
               <ChevronRight size={13} />
             </button>
           </div>
 
+          <div className="h-4 w-px bg-pf-border" />
+
           {/* FPS Control */}
-          <div className="flex items-center gap-2 bg-[#15171f] border border-[#2f3344] rounded px-2.5 py-1">
-            <span className="text-[10px] font-semibold text-[#9ca3bc] uppercase">FPS</span>
+          <div className="flex items-center gap-2 bg-pf-well border border-pf-border rounded px-2.5 py-1">
+            <span className="text-[10px] font-semibold text-pf-muted uppercase">FPS</span>
             <input
               type="range"
               aria-label="Playback FPS"
@@ -321,9 +323,9 @@ export const TimelinePanel: React.FC = () => {
               max={24}
               value={fps}
               onChange={(e) => setFps(Number(e.target.value))}
-              className="w-16 h-1.5 accent-[#c4511a] cursor-pointer"
+              className="pf-slider w-16 cursor-pointer"
             />
-            <span className="w-5 text-right text-[11px] font-mono text-[#eef1fa]">
+            <span className="w-5 text-right text-[11px] font-mono tabular-nums text-pf-text">
               {fps}
             </span>
           </div>
@@ -334,10 +336,10 @@ export const TimelinePanel: React.FC = () => {
             onClick={toggleOnionSkin}
             aria-pressed={onionSkin}
             title="Onion Skinning (Prev Frame: Red, Next Frame: Blue)"
-            className={`flex items-center gap-1.5 rounded border px-2.5 py-1 text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c4511a] ${
+            className={`flex items-center gap-1.5 rounded border px-2.5 py-1 text-[11px] font-medium transition-colors duration-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pf-copper ${
               onionSkin
-                ? 'bg-[#c4511a]/20 border-[#c4511a]/60 text-[#f7bc86]'
-                : 'bg-[#15171f] border-[#2f3344] text-[#aeb4cd] hover:text-white hover:border-[#454b64]'
+                ? 'bg-pf-copper-tint border-pf-copper text-pf-copper-hi'
+                : 'bg-pf-elevated/70 border-pf-border text-pf-muted hover:text-pf-text hover:bg-pf-elevated'
             }`}
           >
             <Layers size={12} />
@@ -359,7 +361,7 @@ export const TimelinePanel: React.FC = () => {
             >
               <Repeat size={11} />
               <span className="font-medium">{activeLoopTag.name}</span>
-              <span className="font-mono text-[10px] opacity-85">
+              <span className="font-mono tabular-nums text-[10px] opacity-85">
                 [{activeLoopTag.from + 1}–{activeLoopTag.to + 1}]
               </span>
               <button
@@ -377,10 +379,10 @@ export const TimelinePanel: React.FC = () => {
 
         {/* Frame & Tag Actions */}
         <div className="flex items-center gap-1.5">
-          <span className="text-[11px] font-mono text-[#9ca3bc] mr-1">
+          <span className="text-[11px] font-mono tabular-nums text-pf-copper-hi mr-1">
             Frame {activeFrameIndex + 1}/{frameCount}
             {enabledCount < frameCount && (
-              <span className="text-[#fcc419] ml-1">({enabledCount} active)</span>
+              <span className="text-pf-warning ml-1">({enabledCount} active)</span>
             )}
           </span>
 
@@ -388,69 +390,72 @@ export const TimelinePanel: React.FC = () => {
             type="button"
             onClick={openCreateTagDialog}
             title="Create Animation Tag for selected frame range (drag or Shift+Click frame numbers)"
-            className="flex items-center gap-1 rounded border border-[#734227] bg-[#2a1f1a] px-2.5 py-1 text-[11px] text-[#f7bc86] hover:bg-[#382720] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c4511a] transition-colors"
+            className="flex items-center gap-1 rounded border border-pf-copper/60 bg-pf-copper-tint px-2 py-1 text-[11px] font-medium text-pf-copper-hi hover:bg-pf-copper hover:text-pf-copper-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pf-copper transition-colors duration-100"
           >
             <Tag size={11} />
-            <span>
+            <span className="tabular-nums">
               + Tag {selFrom === selTo ? `[${selFrom + 1}]` : `[${selFrom + 1}–${selTo + 1}]`}
             </span>
           </button>
 
-          <button
-            type="button"
-            onClick={() =>
-              executeCommands([{ type: 'ADD_FRAME', afterIndex: activeFrameIndex }])
-            }
-            title="Add Empty Frame"
-            className="flex items-center gap-1 rounded border border-[#34394d] bg-[#242734] px-2 py-1 text-[11px] text-[#dfe3f5] hover:bg-[#2f3344] transition-colors"
-          >
-            <Plus size={12} />
-            <span>Add</span>
-          </button>
-          <button
-            type="button"
-            onClick={() =>
-              executeCommands([
-                { type: 'DUPLICATE_FRAME', frameIndex: activeFrameIndex },
-              ])
-            }
-            title="Duplicate Active Frame"
-            className="flex items-center gap-1 rounded border border-[#34394d] bg-[#242734] px-2 py-1 text-[11px] text-[#dfe3f5] hover:bg-[#2f3344] transition-colors"
-          >
-            <CopyPlus size={12} />
-            <span>Dup</span>
-          </button>
-          <button
-            type="button"
-            disabled={frameCount <= 1}
-            onClick={() =>
-              executeCommands([{ type: 'DELETE_FRAME', frameIndex: activeFrameIndex }])
-            }
-            title="Delete Active Frame"
-            className="flex items-center gap-1 rounded border border-[#34394d] bg-[#242734] px-2 py-1 text-[11px] text-[#dfe3f5] hover:bg-[#3b252c] hover:border-[#e03131]/50 hover:text-[#ffa8a8] disabled:opacity-35 disabled:pointer-events-none transition-colors"
-          >
-            <Trash2 size={12} />
-            <span>Del</span>
-          </button>
+          {/* Segmented Frame Edit Actions */}
+          <div className="inline-flex items-center rounded border border-pf-border bg-pf-well p-0.5 gap-0.5">
+            <button
+              type="button"
+              onClick={() =>
+                executeCommands([{ type: 'ADD_FRAME', afterIndex: activeFrameIndex }])
+              }
+              title="Add Empty Frame"
+              className="flex items-center gap-1 rounded-[3px] px-2 py-0.5 text-[11px] font-medium text-pf-text hover:bg-pf-elevated transition-colors duration-100"
+            >
+              <Plus size={11} />
+              <span>Add</span>
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                executeCommands([
+                  { type: 'DUPLICATE_FRAME', frameIndex: activeFrameIndex },
+                ])
+              }
+              title="Duplicate Active Frame"
+              className="flex items-center gap-1 rounded-[3px] px-2 py-0.5 text-[11px] font-medium text-pf-text hover:bg-pf-elevated transition-colors duration-100"
+            >
+              <CopyPlus size={11} />
+              <span>Dup</span>
+            </button>
+            <button
+              type="button"
+              disabled={frameCount <= 1}
+              onClick={() =>
+                executeCommands([{ type: 'DELETE_FRAME', frameIndex: activeFrameIndex }])
+              }
+              title="Delete Active Frame"
+              className="flex items-center gap-1 rounded-[3px] px-2 py-0.5 text-[11px] font-medium text-pf-muted hover:bg-[#3a1f22] hover:text-pf-danger disabled:opacity-35 disabled:pointer-events-none transition-colors duration-100"
+            >
+              <Trash2 size={11} />
+              <span>Del</span>
+            </button>
+          </div>
         </div>
       </div>
 
       {/* Layer × Frame Matrix with Tag Bar & Per-Frame Mute Toggle */}
-      <div className="flex-1 overflow-auto min-h-0">
+      <div className="flex-1 overflow-auto min-h-0 bg-pf-well">
         <table className="border-collapse min-w-full text-xs">
-          <thead className="sticky top-0 z-10 bg-[#1c1e27]">
+          <thead className="sticky top-0 z-10 bg-pf-panel">
             {/* Animation Tags Row */}
             <tr>
-              <th className="sticky left-0 z-20 w-36 min-w-36 bg-[#191b23] border-b border-r border-[#292c38] px-2.5 py-1 text-left text-[10px] font-semibold uppercase tracking-wider text-[#9ca3bc]">
+              <th className="sticky left-0 z-20 w-36 min-w-36 bg-pf-panel border-b border-r border-pf-border px-2.5 py-1 text-left text-[10px] font-semibold uppercase tracking-wider text-pf-muted">
                 Tags
               </th>
               {project.frameTags.length === 0 ? (
                 <th
                   colSpan={frameCount + 1}
-                  className="border-b border-[#272a36] bg-[#15171e] px-2.5 py-0 text-left align-middle whitespace-nowrap"
+                  className="border-b border-pf-border bg-pf-well px-2.5 py-0 text-left align-middle whitespace-nowrap"
                   style={{ height: tagTrackHeight }}
                 >
-                  <span className="text-[10px] font-normal text-[#848aa6]">
+                  <span className="text-[10px] font-normal text-pf-subtle">
                     Drag or Shift+Click frame numbers, then click + Tag
                   </span>
                 </th>
@@ -458,7 +463,7 @@ export const TimelinePanel: React.FC = () => {
                 <>
                   <th
                     colSpan={frameCount}
-                    className="relative border-b border-r border-[#272a36] bg-[#15171e] p-0 text-left align-top"
+                    className="relative border-b border-r border-pf-border bg-pf-well p-0 text-left align-top"
                     style={{ height: tagTrackHeight }}
                   >
                     <div
@@ -485,7 +490,7 @@ export const TimelinePanel: React.FC = () => {
                               backgroundColor: isLooping ? `${tag.color}55` : `${tag.color}30`,
                               borderColor: isLooping ? '#ffffff' : tag.color,
                             }}
-                            className={`group absolute rounded-sm border flex items-center justify-between gap-0.5 select-none transition-colors ${
+                            className={`group absolute rounded-[3px] border flex items-center justify-between gap-0.5 select-none transition-colors ${
                               isLooping ? 'ring-1 ring-white/40 z-10' : 'hover:brightness-125'
                             }`}
                           >
@@ -526,14 +531,14 @@ export const TimelinePanel: React.FC = () => {
                       })}
                     </div>
                   </th>
-                  <th className="border-b border-[#272a36] bg-[#15171e] w-full" />
+                  <th className="border-b border-pf-border bg-pf-well w-full" />
                 </>
               )}
             </tr>
 
             {/* Frame Numbers + Active/Mute Toggle Row */}
             <tr>
-              <th className="sticky left-0 z-20 w-36 min-w-36 bg-[#1c1e27] border-b border-r border-[#292c38] px-2.5 py-1 text-left text-[10px] font-semibold uppercase text-[#9ca3bc]">
+              <th className="sticky left-0 z-20 w-36 min-w-36 bg-pf-bar border-b border-r border-pf-border px-2.5 py-1 text-left text-[10px] font-semibold uppercase tracking-wider text-pf-muted">
                 Layer \ Frame
               </th>
               {project.frames.map((frame, fIdx) => {
@@ -543,14 +548,14 @@ export const TimelinePanel: React.FC = () => {
                 return (
                   <th
                     key={frame.id}
-                    className={`w-11 min-w-11 border-b border-r border-[#272a36] p-0 select-none transition-colors ${
+                    className={`w-11 min-w-11 border-b border-r border-pf-border p-0 select-none transition-colors duration-100 ${
                       isActiveCol
-                        ? 'bg-[#c4511a]/35 text-white'
+                        ? 'bg-pf-copper-tint text-pf-copper-hi'
                         : inRange
-                        ? 'bg-[#c4511a]/15 text-[#f7bc86]'
+                        ? 'bg-pf-copper/15 text-pf-copper-hi'
                         : !isEnabled
-                        ? 'bg-[#14161d] text-[#7c829b] opacity-60'
-                        : 'text-[#aeb4cd] hover:bg-[#252836] hover:text-white'
+                        ? 'bg-pf-well text-pf-subtle opacity-60'
+                        : 'bg-pf-bar text-pf-muted hover:bg-pf-elevated hover:text-pf-text'
                     }`}
                   >
                     <div className="flex items-center justify-between px-1 py-1 gap-0.5">
@@ -572,7 +577,7 @@ export const TimelinePanel: React.FC = () => {
                           }
                         }}
                         title={`Select Frame ${fIdx + 1} (Drag or Shift+Click for range)`}
-                        className={`flex-1 font-mono text-[11px] text-center ${
+                        className={`flex-1 font-mono tabular-nums text-[11px] text-center ${
                           isActiveCol ? 'font-bold' : ''
                         } ${!isEnabled ? 'line-through opacity-75' : ''}`}
                       >
@@ -601,7 +606,7 @@ export const TimelinePanel: React.FC = () => {
                             : 'Frame Muted (click to re-enable)'
                         }
                         className={`rounded p-0.5 hover:bg-black/30 ${
-                          isEnabled ? 'text-[#f09a56]' : 'text-[#848aa6]'
+                          isEnabled ? 'text-pf-success' : 'text-pf-subtle'
                         }`}
                       >
                         {isEnabled ? <Eye size={10} /> : <EyeOff size={10} />}
@@ -610,7 +615,7 @@ export const TimelinePanel: React.FC = () => {
                   </th>
                 );
               })}
-              <th className="border-b border-[#272a36] w-full" />
+              <th className="border-b border-pf-border bg-pf-bar w-full" />
             </tr>
           </thead>
 
@@ -620,20 +625,23 @@ export const TimelinePanel: React.FC = () => {
               return (
                 <tr key={layer.id} className="h-7">
                   <td
-                    className={`sticky left-0 z-10 border-b border-r border-[#272a36] p-0 max-w-36 transition-colors ${
+                    className={`sticky left-0 z-10 border-b border-r border-pf-border p-0 max-w-36 transition-colors duration-100 ${
                       isLayerActive
-                        ? 'bg-[#2c221d] text-white font-medium'
-                        : 'bg-[#1a1c24] text-[#aeb4cd] hover:bg-[#222531]'
+                        ? 'bg-pf-copper-tint/70 text-pf-text font-medium'
+                        : 'bg-pf-panel text-pf-muted hover:bg-pf-elevated hover:text-pf-text'
                     }`}
                   >
                     <button
                       type="button"
                       onClick={() => setActiveLayerId(layer.id)}
-                      className="w-full h-7 px-2.5 text-left truncate flex items-center"
+                      className="w-full h-7 px-2.5 text-left truncate flex items-center justify-between gap-1"
                     >
                       <span className={`truncate ${!layer.visible ? 'opacity-50 line-through' : ''}`}>
                         {layer.name}
                       </span>
+                      {isLayerActive && (
+                        <span className="w-1.5 h-1.5 rounded-full bg-pf-copper shrink-0" />
+                      )}
                     </button>
                   </td>
 
@@ -647,14 +655,14 @@ export const TimelinePanel: React.FC = () => {
                     return (
                       <td
                         key={`${layer.id}:${frame.id}`}
-                        className={`border-b border-r border-[#252834] p-0 text-center transition-colors ${
+                        className={`border-b border-r border-pf-border/80 p-0 text-center transition-colors duration-100 ${
                           isActiveCell
-                            ? 'bg-[#c4511a]/35 ring-1 ring-inset ring-[#f09a56]'
+                            ? 'bg-pf-copper-tint ring-1 ring-inset ring-pf-copper'
                             : isActiveFrame
-                            ? 'bg-[#252837]/75 hover:bg-[#2e3244]'
+                            ? 'bg-pf-elevated/70 hover:bg-pf-hover'
                             : !isEnabled
-                            ? 'bg-[#14161c]/70 hover:bg-[#1c1f28]'
-                            : 'hover:bg-[#232632]'
+                            ? 'bg-pf-well/70 hover:bg-pf-panel/70'
+                            : 'bg-pf-bar/40 hover:bg-pf-elevated/50'
                         }`}
                       >
                         <button
@@ -667,16 +675,16 @@ export const TimelinePanel: React.FC = () => {
                           }}
                           aria-label={`Select ${layer.name} frame ${fIdx + 1}`}
                           className={`w-full h-7 flex items-center justify-center ${
-                            !isEnabled ? 'opacity-45' : ''
+                            !isEnabled ? 'opacity-40' : ''
                           }`}
                         >
                           <span
                             className={`inline-block w-2.5 h-2.5 rounded-full transition-transform ${
                               hasPixels
                                 ? isActiveCell
-                                  ? 'bg-white scale-110'
-                                  : 'bg-[#f09a56]'
-                                : 'border border-[#5a617a]'
+                                  ? 'bg-pf-copper-hi scale-110'
+                                  : 'bg-pf-copper'
+                                : 'border border-pf-subtle'
                             }`}
                           />
                         </button>
@@ -684,7 +692,7 @@ export const TimelinePanel: React.FC = () => {
                     );
                   })}
 
-                  <td className="border-b border-[#252834]" />
+                  <td className="border-b border-pf-border/80 bg-pf-well" />
                 </tr>
               );
             })}
@@ -695,19 +703,19 @@ export const TimelinePanel: React.FC = () => {
       {/* Create / Edit Animation Tag Dialog */}
       {tagDialog && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
           role="dialog"
           aria-modal="true"
           aria-labelledby="tag-dialog-title"
         >
           <form
             onSubmit={submitTagDialog}
-            className="w-full max-w-sm rounded-lg border border-[#383c4a] bg-[#1c1e27] overflow-hidden"
+            className="w-full max-w-sm rounded-lg border border-pf-border-strong bg-pf-panel shadow-2xl overflow-hidden"
           >
-            <div className="flex items-center justify-between border-b border-[#2a2d3a] bg-[#21242f] px-3.5 py-2.5">
+            <div className="flex items-center justify-between border-b border-pf-border bg-pf-bar px-3.5 py-2.5">
               <div className="flex items-center gap-2">
-                <Tag size={14} className="text-[#f09a56]" />
-                <span id="tag-dialog-title" className="text-xs font-semibold text-white">
+                <Tag size={14} className="text-pf-copper-hi" />
+                <span id="tag-dialog-title" className="text-xs font-semibold text-pf-text">
                   {tagDialog.mode === 'create' ? 'Create Animation Tag' : 'Edit Animation Tag'}
                 </span>
               </div>
@@ -715,7 +723,7 @@ export const TimelinePanel: React.FC = () => {
                 type="button"
                 onClick={() => setTagDialog(null)}
                 aria-label="Close Tag Dialog"
-                className="rounded p-1 text-[#9ca3bc] hover:bg-[#2d3140] hover:text-white"
+                className="rounded p-1 text-pf-muted hover:bg-pf-elevated hover:text-pf-text"
               >
                 <X size={14} />
               </button>
@@ -723,7 +731,7 @@ export const TimelinePanel: React.FC = () => {
 
             <div className="p-3.5 flex flex-col gap-3 text-xs">
               <div className="flex flex-col gap-1">
-                <label className="text-[#cfd4e8] font-medium">Tag Name</label>
+                <label className="text-pf-text font-medium">Tag Name</label>
                 <input
                   type="text"
                   autoFocus
@@ -732,7 +740,7 @@ export const TimelinePanel: React.FC = () => {
                     setTagDialog((d) => (d ? { ...d, name: e.target.value } : d))
                   }
                   placeholder="e.g. idle, walk, jump, attack"
-                  className="rounded border border-[#323648] bg-[#14161d] px-2.5 py-1.5 text-white focus:border-[#c4511a] focus:outline-none"
+                  className="rounded border border-pf-border bg-pf-well px-2.5 py-1.5 text-pf-text focus:border-pf-copper focus:outline-none"
                 />
                 <div className="flex flex-wrap gap-1 mt-1">
                   {TAG_SUGGESTIONS.map((preset) => (
@@ -742,10 +750,10 @@ export const TimelinePanel: React.FC = () => {
                       onClick={() =>
                         setTagDialog((d) => (d ? { ...d, name: preset } : d))
                       }
-                      className={`rounded px-1.5 py-0.5 text-[10px] font-mono border transition-colors ${
+                      className={`rounded-[3px] px-1.5 py-0.5 text-[10px] font-mono border transition-colors ${
                         tagDialog.name === preset
-                          ? 'bg-[#c4511a]/25 border-[#c4511a] text-white'
-                          : 'bg-[#161820] border-[#2c3040] text-[#9ca3bc] hover:text-white'
+                          ? 'bg-pf-copper-tint border-pf-copper text-pf-copper-hi'
+                          : 'bg-pf-well border-pf-border text-pf-muted hover:text-pf-text'
                       }`}
                     >
                       {preset}
@@ -756,7 +764,7 @@ export const TimelinePanel: React.FC = () => {
 
               <div className="grid grid-cols-2 gap-2.5">
                 <div className="flex flex-col gap-1">
-                  <label className="text-[#cfd4e8] font-medium">From Frame</label>
+                  <label className="text-pf-text font-medium">From Frame</label>
                   <input
                     type="number"
                     min={1}
@@ -772,11 +780,11 @@ export const TimelinePanel: React.FC = () => {
                           : d
                       )
                     }
-                    className="rounded border border-[#323648] bg-[#14161d] px-2.5 py-1 font-mono text-white focus:border-[#c4511a] focus:outline-none"
+                    className="rounded border border-pf-border bg-pf-well px-2.5 py-1 font-mono tabular-nums text-pf-text focus:border-pf-copper focus:outline-none"
                   />
                 </div>
                 <div className="flex flex-col gap-1">
-                  <label className="text-[#cfd4e8] font-medium">To Frame</label>
+                  <label className="text-pf-text font-medium">To Frame</label>
                   <input
                     type="number"
                     min={1}
@@ -792,13 +800,13 @@ export const TimelinePanel: React.FC = () => {
                           : d
                       )
                     }
-                    className="rounded border border-[#323648] bg-[#14161d] px-2.5 py-1 font-mono text-white focus:border-[#c4511a] focus:outline-none"
+                    className="rounded border border-pf-border bg-pf-well px-2.5 py-1 font-mono tabular-nums text-pf-text focus:border-pf-copper focus:outline-none"
                   />
                 </div>
               </div>
 
               <div className="flex flex-col gap-1.5">
-                <label className="text-[#cfd4e8] font-medium">Tag Color</label>
+                <label className="text-pf-text font-medium">Tag Color</label>
                 <div className="flex items-center gap-1.5">
                   {TAG_COLORS.map((c) => (
                     <button
@@ -807,7 +815,7 @@ export const TimelinePanel: React.FC = () => {
                       onClick={() =>
                         setTagDialog((d) => (d ? { ...d, color: c } : d))
                       }
-                      className={`w-5 h-5 rounded-sm border transition-transform hover:scale-110 ${
+                      className={`w-5 h-5 rounded-[3px] border transition-transform hover:scale-110 ${
                         tagDialog.color === c ? 'border-white ring-1 ring-white' : 'border-black/40'
                       }`}
                       style={{ backgroundColor: c }}
@@ -819,12 +827,12 @@ export const TimelinePanel: React.FC = () => {
                     onChange={(e) =>
                       setTagDialog((d) => (d ? { ...d, color: e.target.value } : d))
                     }
-                    className="ml-auto w-7 h-6 rounded border border-[#3a3e52] bg-transparent cursor-pointer"
+                    className="ml-auto w-7 h-6 rounded border border-pf-border bg-transparent cursor-pointer"
                   />
                 </div>
               </div>
 
-              <div className="flex items-center justify-between pt-2 border-t border-[#2a2d3a]">
+              <div className="flex items-center justify-between pt-2 border-t border-pf-border">
                 {tagDialog.mode === 'edit' && tagDialog.tagId ? (
                   <button
                     type="button"
@@ -836,7 +844,7 @@ export const TimelinePanel: React.FC = () => {
                       }
                       setTagDialog(null);
                     }}
-                    className="flex items-center gap-1 rounded border border-[#e03131]/50 bg-[#3a242b] px-2.5 py-1.5 text-xs text-[#ffa8a8] hover:bg-[#4d2c35]"
+                    className="flex items-center gap-1 rounded border border-pf-danger/50 bg-[#3a1f22] px-2.5 py-1.5 text-xs text-pf-danger hover:bg-[#4d262b]"
                   >
                     <Trash2 size={12} />
                     <span>Delete</span>
@@ -849,13 +857,13 @@ export const TimelinePanel: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setTagDialog(null)}
-                    className="rounded border border-[#323648] bg-[#222531] px-3 py-1.5 text-xs text-[#dfe3f5] hover:bg-[#2c3040]"
+                    className="rounded border border-pf-border bg-pf-elevated px-3 py-1.5 text-xs text-pf-text hover:bg-pf-hover"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
-                    className="rounded bg-[#c4511a] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#a94314]"
+                    className="rounded bg-pf-copper px-3.5 py-1.5 text-xs font-semibold text-pf-copper-ink hover:bg-pf-copper-hi"
                   >
                     {tagDialog.mode === 'create' ? 'Create Tag' : 'Save'}
                   </button>

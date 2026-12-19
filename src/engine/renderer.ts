@@ -1,5 +1,5 @@
-import type { Cel, PixelColor, PixelPoint, Project } from '../types/editor';
-import { hexToRgba } from './pixelMath';
+import type { Cel, FloatingSelection, PixelColor, PixelPoint, Project } from '../types/editor';
+import { hexToRgba, scalePixelBufferNearest } from './pixelMath';
 
 export interface StrokePreview {
   layerId: string;
@@ -60,7 +60,8 @@ export function renderCompositeFrame(
   frameIndex: number,
   targetCanvas?: HTMLCanvasElement,
   strokePreview?: StrokePreview | null,
-  poolPrefix = 'composite'
+  poolPrefix = 'composite',
+  floatingSelection?: FloatingSelection | null
 ): HTMLCanvasElement {
   const { width, height, layers } = project;
   const out = targetCanvas ?? getOffscreenCanvas(`${poolPrefix}_out`, width, height);
@@ -93,6 +94,49 @@ export function renderCompositeFrame(
     }
   }
 
+  let floatMap: Map<number, PixelColor> | undefined;
+  if (
+    floatingSelection &&
+    floatingSelection.frameIndex === frameIndex &&
+    floatingSelection.width > 0 &&
+    floatingSelection.height > 0
+  ) {
+    floatMap = new Map<number, PixelColor>();
+    if (floatingSelection.originRect) {
+      const { x: ox, y: oy, width: ow, height: oh } = floatingSelection.originRect;
+      for (let py = oy; py < oy + oh; py++) {
+        if (py < 0 || py >= height) continue;
+        for (let px = ox; px < ox + ow; px++) {
+          if (px < 0 || px >= width) continue;
+          floatMap.set(py * width + px, null);
+        }
+      }
+    }
+    const scaled = scalePixelBufferNearest(
+      floatingSelection.srcPixels,
+      floatingSelection.srcWidth,
+      floatingSelection.srcHeight,
+      floatingSelection.width,
+      floatingSelection.height
+    );
+    const fx = Math.trunc(floatingSelection.x);
+    const fy = Math.trunc(floatingSelection.y);
+    const fw = Math.trunc(floatingSelection.width);
+    const fh = Math.trunc(floatingSelection.height);
+    for (let py = 0; py < fh; py++) {
+      const dy = fy + py;
+      if (dy < 0 || dy >= height) continue;
+      for (let px = 0; px < fw; px++) {
+        const dx = fx + px;
+        if (dx < 0 || dx >= width) continue;
+        const c = scaled[py * fw + px];
+        if (c !== null) {
+          floatMap.set(dy * width + dx, c);
+        }
+      }
+    }
+  }
+
   for (let i = 0; i < layers.length; i++) {
     const layer = layers[i];
     if (!layer.visible || layer.opacity <= 0) continue;
@@ -100,8 +144,12 @@ export function renderCompositeFrame(
     const frame = layer.frames[frameIndex];
     if (!frame) continue;
 
-    const overrides =
-      previewMap && strokePreview?.layerId === layer.id ? previewMap : undefined;
+    let overrides: Map<number, PixelColor> | undefined;
+    if (previewMap && strokePreview?.layerId === layer.id) {
+      overrides = previewMap;
+    } else if (floatMap && floatingSelection?.layerId === layer.id) {
+      overrides = floatMap;
+    }
 
     writeCelToImageData(frame.cel, imgData, overrides);
     layerCtx.putImageData(imgData, 0, 0);

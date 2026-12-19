@@ -137,9 +137,55 @@ export function App() {
         return;
       }
 
+      if (ctrlOrMeta && key === 'a') {
+        e.preventDefault();
+        state.selectAll();
+        return;
+      }
+
+      if (ctrlOrMeta && key === 'c' && (state.selection || state.floatingSelection)) {
+        e.preventDefault();
+        state.copySelection();
+        return;
+      }
+
+      if (ctrlOrMeta && key === 'x' && (state.selection || state.floatingSelection)) {
+        e.preventDefault();
+        state.cutSelection();
+        return;
+      }
+
+      if (ctrlOrMeta && key === 'v' && state.clipboard) {
+        e.preventDefault();
+        state.pasteClipboard();
+        return;
+      }
+
+      if (ctrlOrMeta && key === 'j' && (state.selection || state.floatingSelection)) {
+        e.preventDefault();
+        state.duplicateSelection();
+        return;
+      }
+
+      if (ctrlOrMeta && key === 'd') {
+        e.preventDefault();
+        if (state.floatingSelection) {
+          state.commitFloatingSelection(false);
+        } else {
+          state.setSelection(null);
+        }
+        return;
+      }
+
       if (ctrlOrMeta || e.altKey) return;
 
+      const hasSelection = Boolean(state.selection || state.floatingSelection);
+      const nudgeStep = e.shiftKey ? 4 : 1;
+
       switch (key) {
+        case 'm':
+          state.setActiveTool('select');
+          break;
         case 'b':
           state.setActiveTool('pencil');
           break;
@@ -158,8 +204,33 @@ export function App() {
         case 'r':
           state.setActiveTool('rectangle');
           break;
+        case 'c':
+          state.setActiveTool('ellipse');
+          break;
         case 'x':
           state.swapColors();
+          break;
+        case 'p':
+          if (hasSelection) {
+            e.preventDefault();
+            state.alignSelection('centerBoth');
+          }
+          break;
+        case 'delete':
+        case 'backspace':
+          if (hasSelection) {
+            e.preventDefault();
+            state.clearSelectionPixels();
+          }
+          break;
+        case 'escape':
+          if (state.floatingSelection) {
+            e.preventDefault();
+            state.cancelFloatingSelection();
+          } else if (state.selection) {
+            e.preventDefault();
+            state.setSelection(null);
+          }
           break;
         case '#':
         case "'":
@@ -173,17 +244,52 @@ export function App() {
           break;
         case 'enter':
           e.preventDefault();
-          state.togglePlaying();
+          if (state.floatingSelection) {
+            state.commitFloatingSelection(true);
+          } else {
+            state.togglePlaying();
+          }
+          break;
+        case 'arrowup':
+          if (hasSelection) {
+            e.preventDefault();
+            state.nudgeSelection(0, -nudgeStep);
+          }
+          break;
+        case 'arrowdown':
+          if (hasSelection) {
+            e.preventDefault();
+            state.nudgeSelection(0, nudgeStep);
+          }
+          break;
+        case 'arrowleft':
+          if (hasSelection) {
+            e.preventDefault();
+            state.nudgeSelection(-nudgeStep, 0);
+          } else {
+            state.setActiveFrameIndex(
+              (state.activeFrameIndex - 1 + state.project.frames.length) %
+                state.project.frames.length
+            );
+          }
+          break;
+        case 'arrowright':
+          if (hasSelection) {
+            e.preventDefault();
+            state.nudgeSelection(nudgeStep, 0);
+          } else {
+            state.setActiveFrameIndex(
+              (state.activeFrameIndex + 1) % state.project.frames.length
+            );
+          }
           break;
         case ',':
-        case 'arrowleft':
           state.setActiveFrameIndex(
             (state.activeFrameIndex - 1 + state.project.frames.length) %
               state.project.frames.length
           );
           break;
         case '.':
-        case 'arrowright':
           state.setActiveFrameIndex(
             (state.activeFrameIndex + 1) % state.project.frames.length
           );
@@ -227,9 +333,9 @@ export function App() {
   };
 
   return (
-    <div className="h-screen w-screen flex flex-col bg-[#16171d] text-[#e4e6ef] overflow-hidden">
-      {/* Top Studio Header Bar */}
-      <header className="h-10 shrink-0 border-b border-[#292c38] bg-[#1c1e26] px-3 flex items-center justify-between gap-4">
+    <div className="h-screen w-screen flex flex-col bg-pf-base text-pf-text overflow-hidden">
+      {/* Top Studio Header Bar — Stitch Pro Studio Compact */}
+      <header className="h-11 shrink-0 border-b border-pf-border bg-pf-bar px-3 flex items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
           <div className="flex items-center gap-2 shrink-0">
             <img
@@ -237,14 +343,14 @@ export function App() {
               alt="Pixelforge Studio"
               width={24}
               height={24}
-              className="w-6 h-6 pixelated-canvas rounded-[2px] shrink-0"
+              className="w-6 h-6 pixelated-canvas rounded-[4px] ring-1 ring-pf-border-strong shrink-0"
             />
-            <span className="text-xs font-bold tracking-wide text-white">
+            <span className="font-headline text-[14px] font-bold tracking-tight text-pf-text">
               PIXELFORGE
             </span>
           </div>
 
-          <div className="h-4 w-px bg-[#2f3343]" />
+          <div className="h-4 w-px bg-pf-border" />
 
           {editingTitle ? (
             <input
@@ -266,49 +372,63 @@ export function App() {
                   setEditingTitle(false);
                 }
               }}
-              className="rounded border border-[#c4511a] bg-[#14161d] px-2 py-0.5 text-xs text-white focus:outline-none w-48"
+              className="rounded border border-pf-copper bg-pf-well px-2.5 py-1 text-xs font-medium text-pf-text focus:outline-none w-48"
             />
           ) : (
             <button
               type="button"
               onClick={() => setEditingTitle(true)}
               title="Click to rename sprite"
-              className="text-xs text-[#cfd4e8] hover:text-white truncate max-w-52 px-1.5 py-0.5 rounded hover:bg-[#262a37] transition-colors"
+              className="flex items-center gap-1.5 rounded border border-pf-border bg-pf-well px-2.5 py-1 text-xs font-medium text-pf-text hover:border-pf-border-strong hover:bg-pf-panel transition-colors duration-100 max-w-56"
             >
-              {project.name}
+              <span className="truncate">{project.name}</span>
+              <span className="font-mono text-[10px] text-pf-muted shrink-0">.pxf</span>
             </button>
           )}
         </div>
 
         <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => setShowStartupModal(true)}
-            className="flex items-center gap-1.5 rounded border border-[#303445] bg-[#232632] px-2.5 py-1 text-xs text-[#dfe3f5] hover:bg-[#2d3142] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c4511a] transition-colors"
-          >
-            <FilePlus2 size={13} />
-            <span>New</span>
-          </button>
+          {/* Segmented File Actions */}
+          <div className="inline-flex items-center rounded border border-pf-border bg-pf-well p-0.5 gap-0.5">
+            <button
+              type="button"
+              onClick={() => setShowStartupModal(true)}
+              className="flex items-center gap-1.5 rounded-[3px] px-2 py-1 text-xs font-medium text-pf-text hover:bg-pf-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pf-copper transition-colors duration-100"
+            >
+              <FilePlus2 size={13} className="text-pf-muted" />
+              <span>New</span>
+            </button>
 
-          <button
-            type="button"
-            onClick={() => setShowResizeModal(true)}
-            title="Resize Canvas Dimensions"
-            className="flex items-center gap-1.5 rounded border border-[#303445] bg-[#232632] px-2.5 py-1 text-xs text-[#dfe3f5] hover:bg-[#2d3142] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c4511a] transition-colors"
-          >
-            <Maximize2 size={13} />
-            <span className="hidden md:inline">Resize</span>
-          </button>
+            <button
+              type="button"
+              onClick={() => setShowResizeModal(true)}
+              title="Resize Canvas Dimensions"
+              className="flex items-center gap-1.5 rounded-[3px] px-2 py-1 text-xs font-medium text-pf-text hover:bg-pf-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pf-copper transition-colors duration-100"
+            >
+              <Maximize2 size={13} className="text-pf-muted" />
+              <span className="hidden md:inline">Resize</span>
+            </button>
 
-          <button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
-            title="Import Project JSON"
-            className="flex items-center gap-1.5 rounded border border-[#303445] bg-[#232632] px-2.5 py-1 text-xs text-[#dfe3f5] hover:bg-[#2d3142] transition-colors"
-          >
-            <FolderOpen size={13} />
-            <span className="hidden sm:inline">Load JSON</span>
-          </button>
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              title="Import Project JSON"
+              className="flex items-center gap-1.5 rounded-[3px] px-2 py-1 text-xs font-medium text-pf-text hover:bg-pf-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pf-copper transition-colors duration-100"
+            >
+              <FolderOpen size={13} className="text-pf-muted" />
+              <span className="hidden sm:inline">Load JSON</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleSaveProjectJson}
+              title="Save Project JSON"
+              className="flex items-center gap-1.5 rounded-[3px] px-2 py-1 text-xs font-medium text-pf-text hover:bg-pf-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pf-copper transition-colors duration-100"
+            >
+              <Save size={13} className="text-pf-muted" />
+              <span className="hidden sm:inline">Save JSON</span>
+            </button>
+          </div>
           <input
             ref={fileInputRef}
             type="file"
@@ -317,38 +437,30 @@ export function App() {
             className="hidden"
           />
 
-          <button
-            type="button"
-            onClick={handleSaveProjectJson}
-            title="Save Project JSON"
-            className="flex items-center gap-1.5 rounded border border-[#303445] bg-[#232632] px-2.5 py-1 text-xs text-[#dfe3f5] hover:bg-[#2d3142] transition-colors"
-          >
-            <Save size={13} />
-            <span className="hidden sm:inline">Save JSON</span>
-          </button>
+          <div className="h-4 w-px bg-pf-border mx-0.5" />
 
           <button
             type="button"
             onClick={() => setShowAISettingsModal(true)}
             title="AI Copilot & MCP Bridge Settings"
-            className="flex items-center gap-1.5 rounded border border-[#303445] bg-[#232632] px-2.5 py-1 text-xs text-[#dfe3f5] hover:bg-[#2d3142] transition-colors"
+            className="flex items-center gap-1.5 rounded border border-pf-border bg-pf-elevated px-2.5 py-1 text-xs font-medium text-pf-text hover:bg-pf-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pf-copper transition-colors duration-100"
           >
-            <Settings size={13} className="text-[#f09a56]" />
-            <span>AI Settings</span>
             {aiMode === 'mcp' && (
               <span
-                className={`w-1.5 h-1.5 rounded-full ${
-                  mcpStatus === 'connected' ? 'bg-[#20c997]' : 'bg-[#676e88]'
+                className={`w-2 h-2 rounded-full ${
+                  mcpStatus === 'connected' ? 'bg-pf-success' : 'bg-pf-subtle'
                 }`}
               />
             )}
+            <Settings size={13} className="text-pf-copper-hi" />
+            <span>AI Settings</span>
           </button>
 
           <button
             type="button"
             onClick={() => setShowSandboxModal(true)}
             title="Open Live Character Test Sandbox"
-            className="flex items-center gap-1.5 rounded border border-[#734227] bg-[#2a1f1a] px-2.5 py-1 text-xs font-medium text-[#f7bc86] hover:bg-[#382720] hover:text-white transition-colors"
+            className="flex items-center gap-1.5 rounded border border-pf-copper/50 bg-pf-copper-tint/80 px-2.5 py-1 text-xs font-medium text-pf-copper-hi hover:bg-pf-copper-tint hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pf-copper transition-colors duration-100"
           >
             <Gamepad2 size={13} />
             <span>Test Sandbox</span>
@@ -358,7 +470,7 @@ export function App() {
             type="button"
             onClick={() => setShowExportModal(true)}
             title="Export PNG / Spritesheet / GIF / Game Engine ZIP (Ctrl+Shift+E quick export)"
-            className="flex items-center gap-1.5 rounded bg-[#c4511a] px-3 py-1 text-xs font-semibold text-white hover:bg-[#a94314] transition-colors ml-1"
+            className="flex items-center gap-1.5 rounded bg-pf-copper px-3 py-1 text-xs font-semibold text-pf-copper-ink hover:bg-pf-copper-hi focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pf-copper-hi transition-colors duration-100 ml-0.5"
           >
             <Download size={13} />
             <span>Export</span>
@@ -378,7 +490,7 @@ export function App() {
         </main>
 
         {/* Right Dock */}
-        <aside className="w-60 shrink-0 border-l border-[#292c38] bg-[#1a1c24] flex flex-col overflow-hidden">
+        <aside className="w-[248px] shrink-0 border-l border-pf-border bg-pf-panel flex flex-col overflow-hidden">
           <ToolPropertiesPanel />
           <LayerPanel />
         </aside>

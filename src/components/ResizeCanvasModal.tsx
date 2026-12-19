@@ -96,14 +96,14 @@ const ResizeCanvasDialog: React.FC = () => {
       aria-modal="true"
       aria-labelledby="resize-canvas-title"
     >
-      <div className="w-full max-w-xl rounded-lg border border-[#383c4a] bg-[#1c1e27] overflow-hidden flex flex-col max-h-[90vh]">
-        <div className="flex items-center justify-between border-b border-[#2a2d3a] px-4 py-3 bg-[#21242f]">
+      <div className="w-full max-w-xl rounded-lg border border-[#3f4149] bg-[#1a1b20] overflow-hidden flex flex-col max-h-[90vh]">
+        <div className="flex items-center justify-between border-b border-[#2f3035] px-4 py-3 bg-[#1e1f24]">
           <div className="flex items-center gap-2">
-            <Maximize2 size={15} className="text-[#f09a56]" />
+            <Maximize2 size={15} className="text-[#ffb692]" />
             <h2 id="resize-canvas-title" className="text-sm font-semibold text-white">
               Resize Canvas
             </h2>
-            <span className="text-[11px] font-mono text-[#8d93ad]">
+            <span className="text-[11px] font-mono text-[#b4b3bc]">
               Current: {projectWidth}×{projectHeight}
             </span>
           </div>
@@ -111,7 +111,7 @@ const ResizeCanvasDialog: React.FC = () => {
             type="button"
             onClick={() => setShowResizeModal(false)}
             aria-label="Close Resize Dialog"
-            className="rounded p-1 text-[#9ca3bc] hover:bg-[#2d3140] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c4511a]"
+            className="rounded p-1 text-[#b4b3bc] hover:bg-[#34343a] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e07a42]"
           >
             <X size={15} />
           </button>
@@ -121,7 +121,7 @@ const ResizeCanvasDialog: React.FC = () => {
           <div className="flex flex-col gap-2.5">
             {CANVAS_PRESET_CATEGORIES.map((category) => (
               <div key={category.id} className="flex flex-col gap-1">
-                <span className="text-[10px] font-semibold uppercase tracking-wider text-[#9ca3bc]">
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-[#b4b3bc]">
                   {category.title}
                 </span>
                 <div className="flex flex-wrap gap-1">
@@ -140,8 +140,8 @@ const ResizeCanvasDialog: React.FC = () => {
                         }}
                         className={`rounded border px-2 py-1 text-[11px] font-mono transition-colors ${
                           selected
-                            ? 'border-[#c4511a] bg-[#c4511a]/25 text-white'
-                            : 'border-[#2f3344] bg-[#161820] text-[#cfd4e8] hover:border-[#49506b]'
+                            ? 'border-[#e07a42] bg-[#e07a42]/25 text-white'
+                            : 'border-[#2f3035] bg-[#0d0e13] text-[#e3e2e8] hover:border-[#49506b]'
                         }`}
                       >
                         {preset.label}
@@ -155,7 +155,7 @@ const ResizeCanvasDialog: React.FC = () => {
 
           <div className="flex items-end gap-2">
             <div className="flex-1 flex flex-col gap-1">
-              <label htmlFor="resize-width" className="text-[11px] text-[#aeb4cd]">
+              <label htmlFor="resize-width" className="text-[11px] text-[#b4b3bc]">
                 Width (1–{MAX_CANVAS_SIZE})
               </label>
               <input
@@ -166,7 +166,7 @@ const ResizeCanvasDialog: React.FC = () => {
                 value={widthText}
                 onChange={(e) => handleWidthInput(e.target.value)}
                 onBlur={() => applyWidth(clampDim(Number(widthText)))}
-                className="rounded border border-[#34394d] bg-[#11131a] px-3 py-1.5 text-sm font-mono text-white focus:border-[#c4511a] focus:outline-none"
+                className="rounded border border-[#2f3035] bg-[#0d0e13] px-3 py-1.5 text-sm font-mono text-white focus:border-[#e07a42] focus:outline-none"
               />
             </div>
 
@@ -182,15 +182,15 @@ const ResizeCanvasDialog: React.FC = () => {
               title={lockAspect ? 'Unlock Aspect Ratio' : 'Lock Aspect Ratio'}
               className={`mb-0.5 flex items-center gap-1 rounded border px-2.5 py-2 text-[11px] font-medium transition-colors ${
                 lockAspect
-                  ? 'border-[#c4511a] bg-[#c4511a]/20 text-[#f09a56]'
-                  : 'border-[#34394d] bg-[#1c1f2b] text-[#9ca3bc] hover:text-white'
+                  ? 'border-[#e07a42] bg-[#e07a42]/20 text-[#ffb692]'
+                  : 'border-[#2f3035] bg-[#1c1f2b] text-[#b4b3bc] hover:text-white'
               }`}
             >
               {lockAspect ? <Lock size={13} /> : <Unlock size={13} />}
             </button>
 
             <div className="flex-1 flex flex-col gap-1">
-              <label htmlFor="resize-height" className="text-[11px] text-[#aeb4cd]">
+              <label htmlFor="resize-height" className="text-[11px] text-[#b4b3bc]">
                 Height (1–{MAX_CANVAS_SIZE})
               </label>
               <input
@@ -201,14 +201,14 @@ const ResizeCanvasDialog: React.FC = () => {
                 value={heightText}
                 onChange={(e) => handleHeightInput(e.target.value)}
                 onBlur={() => applyHeight(clampDim(Number(heightText)))}
-                className="rounded border border-[#34394d] bg-[#11131a] px-3 py-1.5 text-sm font-mono text-white focus:border-[#c4511a] focus:outline-none"
+                className="rounded border border-[#2f3035] bg-[#0d0e13] px-3 py-1.5 text-sm font-mono text-white focus:border-[#e07a42] focus:outline-none"
               />
             </div>
           </div>
 
-          <div className="flex items-center justify-between rounded border border-[#2d3142] bg-[#161820] px-3 py-2 text-xs">
-            <span className="text-[#cfd4e8]">Placement Anchor</span>
-            <div className="flex rounded overflow-hidden border border-[#34394d]">
+          <div className="flex items-center justify-between rounded border border-[#2d3142] bg-[#0d0e13] px-3 py-2 text-xs">
+            <span className="text-[#e3e2e8]">Placement Anchor</span>
+            <div className="flex rounded overflow-hidden border border-[#2f3035]">
               {(['top-left', 'center'] as const).map((a) => (
                 <button
                   key={a}
@@ -216,8 +216,8 @@ const ResizeCanvasDialog: React.FC = () => {
                   onClick={() => setAnchor(a)}
                   className={`px-2.5 py-1 text-[11px] capitalize transition-colors ${
                     anchor === a
-                      ? 'bg-[#c4511a] text-white font-semibold'
-                      : 'bg-[#12141b] text-[#9aa1ba] hover:text-white'
+                      ? 'bg-[#e07a42] text-[#1a0a00] font-semibold font-semibold'
+                      : 'bg-[#0d0e13] text-[#b4b3bc] hover:text-white'
                   }`}
                 >
                   {a}
@@ -226,17 +226,17 @@ const ResizeCanvasDialog: React.FC = () => {
             </div>
           </div>
 
-          <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#2a2d3a]">
+          <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#2f3035]">
             <button
               type="button"
               onClick={() => setShowResizeModal(false)}
-              className="rounded border border-[#34394d] bg-[#222531] px-3 py-1.5 text-xs text-[#dfe3f5] hover:bg-[#2c3040]"
+              className="rounded border border-[#2f3035] bg-[#292a2f] px-3 py-1.5 text-xs text-[#e3e2e8] hover:bg-[#34343a]"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="rounded bg-[#c4511a] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#a94314]"
+              className="rounded bg-[#e07a42] px-4 py-1.5 text-xs font-semibold text-[#1a0a00] hover:bg-[#ffb692]"
             >
               Apply Resize
             </button>

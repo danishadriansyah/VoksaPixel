@@ -471,11 +471,11 @@ export const CharacterSandboxModal: React.FC = () => {
       aria-modal="true"
       aria-labelledby="sandbox-modal-title"
     >
-      <div className="w-full max-w-4xl rounded-lg border border-[#383c4a] bg-[#1a1c24] overflow-hidden flex flex-col">
+      <div className="w-full max-w-4xl rounded-lg border border-[#3f4149] bg-[#1a1b20] overflow-hidden flex flex-col">
         {/* Modal Top Header with Mode Switcher */}
-        <div className="flex items-center justify-between border-b border-[#292c38] bg-[#20232d] px-4 py-2.5 gap-4">
+        <div className="flex items-center justify-between border-b border-[#2f3035] bg-[#20232d] px-4 py-2.5 gap-4">
           <div className="flex items-center gap-2.5">
-            <Gamepad2 size={17} className="text-[#f09a56]" />
+            <Gamepad2 size={17} className="text-[#ffb692]" />
             <h2 id="sandbox-modal-title" className="text-sm font-semibold text-white">
               Character Test Sandbox
             </h2>
@@ -485,14 +485,14 @@ export const CharacterSandboxModal: React.FC = () => {
           </div>
 
           {/* Mode Switcher */}
-          <div className="flex rounded border border-[#323647] bg-[#15171e] p-0.5">
+          <div className="flex rounded border border-[#2f3035] bg-[#0d0e13] p-0.5">
             <button
               type="button"
               onClick={() => setMode('platformer')}
               className={`rounded-sm px-3 py-1 text-xs font-medium transition-colors ${
                 mode === 'platformer'
-                  ? 'bg-[#c4511a] text-white'
-                  : 'text-[#9aa1ba] hover:text-white'
+                  ? 'bg-[#e07a42] text-[#1a0a00] font-semibold'
+                  : 'text-[#b4b3bc] hover:text-white'
               }`}
             >
               Platformer
@@ -502,8 +502,8 @@ export const CharacterSandboxModal: React.FC = () => {
               onClick={() => setMode('topdown')}
               className={`rounded-sm px-3 py-1 text-xs font-medium transition-colors ${
                 mode === 'topdown'
-                  ? 'bg-[#c4511a] text-white'
-                  : 'text-[#9aa1ba] hover:text-white'
+                  ? 'bg-[#e07a42] text-[#1a0a00] font-semibold'
+                  : 'text-[#b4b3bc] hover:text-white'
               }`}
             >
               Top-Down (8-Dir)
@@ -514,7 +514,7 @@ export const CharacterSandboxModal: React.FC = () => {
             type="button"
             onClick={() => setShowSandboxModal(false)}
             aria-label="Close Sandbox"
-            className="rounded p-1 text-[#8d93ad] hover:bg-[#2d3140] hover:text-white transition-colors"
+            className="rounded p-1 text-[#b4b3bc] hover:bg-[#34343a] hover:text-white transition-colors"
           >
             <X size={16} />
           </button>
@@ -538,7 +538,7 @@ export const CharacterSandboxModal: React.FC = () => {
               <div className="pointer-events-none absolute top-2.5 left-2.5 flex items-center gap-1.5 rounded border border-[#3a4058] bg-[#141720]/90 px-2.5 py-1 text-[11px] shadow">
                 <span
                   className={`w-2 h-2 rounded-full ${
-                    liveBadge.oneShot ? 'bg-[#ff6b6b]' : 'bg-[#20c997]'
+                    liveBadge.oneShot ? 'bg-[#ff6b6b]' : 'bg-[#4ade80]'
                   }`}
                 />
                 <span className="text-[#8e95b0]">Tag:</span>
@@ -549,7 +549,7 @@ export const CharacterSandboxModal: React.FC = () => {
                   F{liveBadge.frameIndex + 1}
                 </span>
                 {liveBadge.flipX && (
-                  <span className="rounded bg-[#2b3042] px-1 text-[10px] text-[#f09a56]">
+                  <span className="rounded bg-[#2b3042] px-1 text-[10px] text-[#ffb692]">
                     FLIP
                   </span>
                 )}
@@ -562,7 +562,7 @@ export const CharacterSandboxModal: React.FC = () => {
               )}
             </div>
 
-            <div className="w-full max-w-[640px] flex items-center justify-between text-[11px] text-[#848aa6]">
+            <div className="w-full max-w-[640px] flex items-center justify-between text-[11px] text-[#76767d]">
               <span>
                 {mode === 'platformer'
                   ? 'Move: A/D or ←/→ · Jump: W or Space · Action: J or Click Stage'
@@ -571,7 +571,7 @@ export const CharacterSandboxModal: React.FC = () => {
               <button
                 type="button"
                 onClick={() => resetEntity(mode, effectiveScale)}
-                className="flex items-center gap-1 rounded border border-[#2f3344] bg-[#1e212b] px-2 py-0.5 text-[#cfd4e8] hover:bg-[#2a2e3d]"
+                className="flex items-center gap-1 rounded border border-[#2f3035] bg-[#1e212b] px-2 py-0.5 text-[#e3e2e8] hover:bg-[#2a2e3d]"
               >
                 <RotateCcw size={11} />
                 <span>Reset Pos</span>
@@ -580,12 +580,12 @@ export const CharacterSandboxModal: React.FC = () => {
           </div>
 
           {/* Control Sidebar */}
-          <aside className="w-full lg:w-64 shrink-0 border-t lg:border-t-0 lg:border-l border-[#292c38] bg-[#1b1d25] p-3.5 flex flex-col gap-4 text-xs">
+          <aside className="w-full lg:w-64 shrink-0 border-t lg:border-t-0 lg:border-l border-[#2f3035] bg-[#1a1b20] p-3.5 flex flex-col gap-4 text-xs">
             {/* Preview Scale */}
             <div className="flex flex-col gap-1.5">
               <div className="flex items-center justify-between">
-                <span className="font-medium text-[#cfd4e8]">Preview Scale</span>
-                <span className="font-mono text-[#f09a56]">
+                <span className="font-medium text-[#e3e2e8]">Preview Scale</span>
+                <span className="font-mono text-[#ffb692]">
                   {scaleOption === 'fit' ? `Fit (${effectiveScale}x)` : `${effectiveScale}x`}
                 </span>
               </div>
@@ -606,8 +606,8 @@ export const CharacterSandboxModal: React.FC = () => {
                     }}
                     className={`rounded border py-1 font-mono text-xs transition-colors ${
                       scaleOption === opt
-                        ? 'border-[#c4511a] bg-[#c4511a]/20 text-white font-semibold'
-                        : 'border-[#2f3344] bg-[#15171e] text-[#989eb8] hover:text-white'
+                        ? 'border-[#e07a42] bg-[#e07a42]/20 text-white font-semibold'
+                        : 'border-[#2f3035] bg-[#0d0e13] text-[#989eb8] hover:text-white'
                     }`}
                   >
                     {opt === 'fit' ? 'Fit' : `${opt}x`}
@@ -617,11 +617,11 @@ export const CharacterSandboxModal: React.FC = () => {
             </div>
 
             {/* Physics Sliders */}
-            <div className="flex flex-col gap-3 border-t border-[#292c38] pt-3">
+            <div className="flex flex-col gap-3 border-t border-[#2f3035] pt-3">
               <div className="flex flex-col gap-1">
                 <div className="flex justify-between">
                   <span className="text-[#b5bbd3]">Move Speed</span>
-                  <span className="font-mono text-[#dfe3f5]">{moveSpeed} px/s</span>
+                  <span className="font-mono text-[#e3e2e8]">{moveSpeed} px/s</span>
                 </div>
                 <input
                   type="range"
@@ -630,14 +630,14 @@ export const CharacterSandboxModal: React.FC = () => {
                   step={10}
                   value={moveSpeed}
                   onChange={(e) => setMoveSpeed(Number(e.target.value))}
-                  className="h-1.5 accent-[#c4511a] cursor-pointer"
+                  className="h-1.5 accent-[#e07a42] cursor-pointer"
                 />
               </div>
 
               <div className={`flex flex-col gap-1 ${mode === 'topdown' ? 'opacity-40' : ''}`}>
                 <div className="flex justify-between">
                   <span className="text-[#b5bbd3]">Jump Force</span>
-                  <span className="font-mono text-[#dfe3f5]">{jumpForce} px/s</span>
+                  <span className="font-mono text-[#e3e2e8]">{jumpForce} px/s</span>
                 </div>
                 <input
                   type="range"
@@ -647,14 +647,14 @@ export const CharacterSandboxModal: React.FC = () => {
                   disabled={mode === 'topdown'}
                   value={jumpForce}
                   onChange={(e) => setJumpForce(Number(e.target.value))}
-                  className="h-1.5 accent-[#c4511a] cursor-pointer"
+                  className="h-1.5 accent-[#e07a42] cursor-pointer"
                 />
               </div>
 
               <div className={`flex flex-col gap-1 ${mode === 'topdown' ? 'opacity-40' : ''}`}>
                 <div className="flex justify-between">
                   <span className="text-[#b5bbd3]">Gravity</span>
-                  <span className="font-mono text-[#dfe3f5]">{gravity} px/s²</span>
+                  <span className="font-mono text-[#e3e2e8]">{gravity} px/s²</span>
                 </div>
                 <input
                   type="range"
@@ -664,19 +664,19 @@ export const CharacterSandboxModal: React.FC = () => {
                   disabled={mode === 'topdown'}
                   value={gravity}
                   onChange={(e) => setGravity(Number(e.target.value))}
-                  className="h-1.5 accent-[#c4511a] cursor-pointer"
+                  className="h-1.5 accent-[#e07a42] cursor-pointer"
                 />
               </div>
             </div>
 
             {/* Action / Combat One-Shot Trigger */}
-            <div className="flex flex-col gap-2 border-t border-[#292c38] pt-3">
-              <span className="font-medium text-[#cfd4e8]">Action Trigger (One-Shot)</span>
+            <div className="flex flex-col gap-2 border-t border-[#2f3035] pt-3">
+              <span className="font-medium text-[#e3e2e8]">Action Trigger (One-Shot)</span>
               <select
                 aria-label="Action Tag"
                 value={actionTagName}
                 onChange={(e) => setActionTagName(e.target.value)}
-                className="rounded border border-[#323648] bg-[#14161d] px-2.5 py-1.5 text-xs text-white focus:border-[#c4511a] focus:outline-none"
+                className="rounded border border-[#2f3035] bg-[#0d0e13] px-2.5 py-1.5 text-xs text-white focus:border-[#e07a42] focus:outline-none"
               >
                 {!tagNames.some((n) => n.toLowerCase() === 'attack') && (
                   <option value="attack">attack (not defined)</option>
@@ -699,7 +699,7 @@ export const CharacterSandboxModal: React.FC = () => {
             </div>
 
             {/* Defined Tags Overview */}
-            <div className="flex flex-col gap-1.5 border-t border-[#292c38] pt-3 mt-auto">
+            <div className="flex flex-col gap-1.5 border-t border-[#2f3035] pt-3 mt-auto">
               <span className="text-[11px] font-semibold uppercase tracking-wider text-[#8c92ac]">
                 Project Tags ({project.frameTags.length})
               </span>

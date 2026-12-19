@@ -151,14 +151,14 @@ export const AICopilotPanel: React.FC = () => {
 
   if (!copilotOpen) {
     return (
-      <aside className="w-10 shrink-0 border-l border-[#292c38] bg-[#181a22] flex flex-col items-center py-2.5 gap-3">
+      <aside className="w-10 shrink-0 border-l border-pf-border bg-pf-bar flex flex-col items-center py-2.5 gap-3">
         <button
           type="button"
           onClick={toggleCopilotOpen}
           aria-expanded={false}
           aria-label="Expand AI Copilot Panel"
           title="Expand AI Copilot (MCP listener remains active)"
-          className="rounded p-1.5 text-[#f09a56] hover:bg-[#262a37] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c4511a] transition-colors"
+          className="rounded p-1.5 text-pf-copper-hi hover:bg-pf-elevated hover:text-pf-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pf-copper transition-colors duration-100"
         >
           <PanelRightOpen size={15} />
         </button>
@@ -174,11 +174,11 @@ export const AICopilotPanel: React.FC = () => {
           className={`w-2 h-2 rounded-full ${
             settings.mode === 'mcp'
               ? mcpStatus === 'connected'
-                ? 'bg-[#20c997]'
-                : 'bg-[#676e88]'
+                ? 'bg-pf-success'
+                : 'bg-pf-subtle'
               : settings.apiKey.trim()
-              ? 'bg-[#c4511a]'
-              : 'bg-[#fcc419]'
+              ? 'bg-pf-copper'
+              : 'bg-pf-warning'
           }`}
         />
 
@@ -186,7 +186,7 @@ export const AICopilotPanel: React.FC = () => {
           type="button"
           onClick={toggleCopilotOpen}
           aria-label="Open AI Copilot"
-          className="text-[10px] font-semibold uppercase tracking-widest text-[#9ca3bc] [writing-mode:vertical-rl] rotate-180 select-none hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c4511a] rounded py-1"
+          className="text-[10px] font-semibold uppercase tracking-widest text-pf-muted [writing-mode:vertical-rl] rotate-180 select-none hover:text-pf-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pf-copper rounded py-1"
         >
           AI Copilot
         </button>
@@ -195,21 +195,21 @@ export const AICopilotPanel: React.FC = () => {
   }
 
   return (
-    <aside className="w-80 shrink-0 border-l border-[#292c38] bg-[#1a1c24] flex flex-col overflow-hidden min-h-0">
+    <aside className="w-[276px] shrink-0 border-l border-pf-border bg-pf-bar flex flex-col overflow-hidden min-h-0">
       {/* Copilot Header */}
-      <div className="px-3 py-2 border-b border-[#292c38] bg-[#1e2029] flex items-center justify-between gap-2 shrink-0">
+      <div className="px-3 py-2 border-b border-pf-border bg-pf-panel flex items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-1.5 min-w-0">
-          <Cpu size={14} className="text-[#f09a56] shrink-0" />
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-[#dfe3f5] truncate">
+          <Cpu size={14} className="text-pf-copper-hi shrink-0" />
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-pf-text truncate">
             AI Copilot
           </span>
           <span
-            className={`rounded px-1.5 py-0.5 text-[9px] font-mono font-semibold uppercase ${
+            className={`rounded-[3px] px-1.5 py-0.5 text-[9px] font-mono font-bold uppercase ${
               settings.mode === 'mcp'
                 ? mcpStatus === 'connected'
-                  ? 'bg-[#20c997]/20 text-[#63e6be]'
-                  : 'bg-[#2c3040] text-[#aeb4cd]'
-                : 'bg-[#c4511a]/20 text-[#f09a56]'
+                  ? 'bg-pf-cyan-tint text-pf-cyan'
+                  : 'bg-pf-elevated text-pf-muted'
+                : 'bg-pf-copper-tint text-pf-copper-hi'
             }`}
           >
             {settings.mode === 'mcp' ? 'MCP' : 'API'}
@@ -222,7 +222,7 @@ export const AICopilotPanel: React.FC = () => {
             onClick={() => setShowAISettingsModal(true)}
             title="AI Settings"
             aria-label="Open AI Settings"
-            className="rounded p-1 text-[#aeb4cd] hover:bg-[#2a2e3d] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c4511a] transition-colors"
+            className="rounded-[3px] p-1 text-pf-muted hover:bg-pf-elevated hover:text-pf-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pf-copper transition-colors duration-100"
           >
             <Settings size={13} />
           </button>
@@ -232,7 +232,7 @@ export const AICopilotPanel: React.FC = () => {
             aria-expanded={true}
             title="Collapse AI Copilot (MCP listener stays connected)"
             aria-label="Collapse AI Copilot Panel"
-            className="rounded p-1 text-[#aeb4cd] hover:bg-[#2a2e3d] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c4511a] transition-colors"
+            className="rounded-[3px] p-1 text-pf-muted hover:bg-pf-elevated hover:text-pf-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pf-copper transition-colors duration-100"
           >
             <PanelRightClose size={13} />
           </button>
@@ -241,35 +241,17 @@ export const AICopilotPanel: React.FC = () => {
 
       {/* Mode A: In-App Gemini API Controls OR Mode B: MCP Bridge Status */}
       {settings.mode === 'gemini' ? (
-        <div className="p-2.5 border-b border-[#292c38] flex flex-col gap-2 bg-[#171921] shrink-0">
+        <div className="p-3 border-b border-pf-border flex flex-col gap-2 bg-pf-panel/70 shrink-0">
           {!settings.apiKey.trim() && (
             <button
               type="button"
               onClick={() => setShowAISettingsModal(true)}
-              className="flex items-center justify-between rounded border border-[#f59f00]/40 bg-[#262015] px-2.5 py-1.5 text-[11px] text-[#ffd43b] hover:bg-[#302819] transition-colors text-left"
+              className="flex items-center justify-between rounded border border-pf-warning/40 bg-pf-warning/10 px-2.5 py-1.5 text-[11px] text-pf-warning hover:bg-pf-warning/15 transition-colors text-left"
             >
               <span>API key required — click to configure</span>
               <Settings size={12} />
             </button>
           )}
-
-          {/* Quick-Action Chips */}
-          <div className="flex flex-wrap gap-1">
-            {QUICK_PROMPTS.map((chip) => (
-              <button
-                key={chip}
-                type="button"
-                disabled={isGenerating || rateLimitSeconds > 0}
-                onClick={() => {
-                  setPrompt(chip);
-                  void runGeminiPrompt(chip);
-                }}
-                className="rounded border border-[#32374a] bg-[#212431] px-2 py-0.5 text-[10px] text-[#cfd4e8] hover:border-[#c4511a] hover:text-white disabled:opacity-40 transition-colors"
-              >
-                {chip}
-              </button>
-            ))}
-          </div>
 
           <textarea
             rows={3}
@@ -282,21 +264,39 @@ export const AICopilotPanel: React.FC = () => {
               }
             }}
             placeholder="Describe sprite, shading, or next frame... (Ctrl+Enter)"
-            className="w-full resize-none rounded border border-[#34394d] bg-[#12141b] p-2 text-xs text-white placeholder-[#7c839e] focus:border-[#c4511a] focus:outline-none"
+            className="w-full resize-none rounded border border-pf-border bg-pf-well p-2 text-xs text-pf-text placeholder-pf-subtle focus:border-pf-copper focus:outline-none"
           />
+
+          {/* Quick-Action Chips */}
+          <div className="flex flex-wrap gap-1">
+            {QUICK_PROMPTS.map((chip) => (
+              <button
+                key={chip}
+                type="button"
+                disabled={isGenerating || rateLimitSeconds > 0}
+                onClick={() => {
+                  setPrompt(chip);
+                  void runGeminiPrompt(chip);
+                }}
+                className="rounded-[3px] border border-pf-border bg-pf-elevated px-2 py-0.5 text-[10px] text-pf-text hover:bg-pf-hover hover:border-pf-copper/60 disabled:opacity-40 transition-colors duration-100"
+              >
+                {chip}
+              </button>
+            ))}
+          </div>
 
           {rateLimitSeconds > 0 && (
             <div
               role="status"
               aria-live="polite"
-              className="flex items-center gap-1.5 rounded border border-[#f59f00]/45 bg-[#282014] px-2.5 py-1.5 text-[11px] text-[#ffd43b]"
+              className="flex items-center gap-1.5 rounded border border-pf-warning/45 bg-pf-warning/10 px-2.5 py-1.5 text-[11px] text-pf-warning"
             >
               <AlertTriangle size={13} className="shrink-0" />
-              <span>Rate limit (429): retry in {rateLimitSeconds}s</span>
+              <span className="tabular-nums">Rate limit (429): retry in {rateLimitSeconds}s</span>
             </div>
           )}
 
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center justify-between gap-1.5">
             <div className="flex-1 min-w-0 flex flex-col gap-0.5">
               <select
                 aria-label="Copilot Model Preset"
@@ -308,7 +308,7 @@ export const AICopilotPanel: React.FC = () => {
                     ? `Custom override active: ${settings.customModelId.trim()}`
                     : 'Select Gemini model preset'
                 }
-                className="w-full rounded border border-[#34394d] bg-[#12141b] px-1.5 py-1 text-[10px] text-[#dfe3f5] focus:border-[#c4511a] focus:outline-none disabled:opacity-60"
+                className="w-full rounded border border-pf-border bg-pf-well px-2 py-1 text-[10px] text-pf-text focus:border-pf-copper focus:outline-none disabled:opacity-60"
               >
                 {GEMINI_MODEL_PRESETS.map((m) => (
                   <option key={m.id} value={m.id}>
@@ -317,7 +317,7 @@ export const AICopilotPanel: React.FC = () => {
                 ))}
               </select>
               {settings.customModelId.trim() && (
-                <span className="text-[9px] font-mono text-[#f09a56] truncate">
+                <span className="text-[9px] font-mono text-pf-copper-hi truncate">
                   Override: {settings.customModelId.trim()}
                 </span>
               )}
@@ -326,7 +326,7 @@ export const AICopilotPanel: React.FC = () => {
               type="button"
               disabled={isGenerating || rateLimitSeconds > 0 || !prompt.trim()}
               onClick={() => void runGeminiPrompt(prompt)}
-              className="shrink-0 flex items-center gap-1.5 rounded bg-[#c4511a] px-3 py-1 text-xs font-semibold text-white hover:bg-[#a94314] disabled:opacity-45 disabled:pointer-events-none transition-colors"
+              className="shrink-0 flex items-center gap-1.5 rounded bg-pf-copper px-3 py-1 text-xs font-semibold text-pf-copper-ink hover:bg-pf-copper-hi disabled:opacity-45 disabled:pointer-events-none transition-colors duration-100"
             >
               {isGenerating ? (
                 <>
@@ -343,21 +343,21 @@ export const AICopilotPanel: React.FC = () => {
           </div>
         </div>
       ) : (
-        <div className="p-2.5 border-b border-[#292c38] flex flex-col gap-2 bg-[#171921] text-xs shrink-0">
+        <div className="p-3 border-b border-pf-border flex flex-col gap-2 bg-pf-panel/70 text-xs shrink-0">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <span
                 className={`w-2 h-2 rounded-full ${
                   mcpStatus === 'connected'
-                    ? 'bg-[#20c997]'
+                    ? 'bg-pf-success'
                     : mcpStatus === 'connecting'
-                    ? 'bg-[#fcc419] animate-pulse'
+                    ? 'bg-pf-warning animate-pulse'
                     : mcpStatus === 'error'
-                    ? 'bg-[#ff6b6b]'
-                    : 'bg-[#676e88]'
+                    ? 'bg-pf-danger'
+                    : 'bg-pf-subtle'
                 }`}
               />
-              <span className="font-medium text-white capitalize">
+              <span className="font-medium text-pf-text capitalize">
                 Bridge: {mcpStatus}
               </span>
             </div>
@@ -366,7 +366,7 @@ export const AICopilotPanel: React.FC = () => {
               <button
                 type="button"
                 onClick={() => mcpBridge.disconnect()}
-                className="rounded border border-[#e03131]/50 bg-[#3a2329] px-2 py-0.5 text-[11px] text-[#ffa8a8] hover:bg-[#4c2b33]"
+                className="rounded border border-pf-danger/50 bg-[#3a1f22] px-2 py-0.5 text-[11px] text-pf-danger hover:bg-[#4d262b] transition-colors"
               >
                 Disconnect
               </button>
@@ -374,7 +374,7 @@ export const AICopilotPanel: React.FC = () => {
               <button
                 type="button"
                 onClick={() => mcpBridge.connect(settings.mcpWsUrl)}
-                className="flex items-center gap-1 rounded bg-[#c4511a] px-2 py-0.5 text-[11px] font-semibold text-white hover:bg-[#a94314]"
+                className="flex items-center gap-1 rounded bg-pf-copper px-2 py-0.5 text-[11px] font-semibold text-pf-copper-ink hover:bg-pf-copper-hi transition-colors"
               >
                 <Plug size={11} />
                 <span>Connect</span>
@@ -382,16 +382,21 @@ export const AICopilotPanel: React.FC = () => {
             )}
           </div>
 
-          <p className="text-[11px] leading-snug text-[#9ca3bc] break-all">
-            Listening for Gemini Web MCP calls on{' '}
-            <span className="font-mono text-[#f09a56]">{maskUrlSecrets(settings.mcpWsUrl)}</span>.
+          <p className="text-[11px] leading-snug text-pf-muted">
+            Listening for Gemini Web MCP calls on:
+            <span
+              title={maskUrlSecrets(settings.mcpWsUrl)}
+              className="mt-1 block truncate rounded border border-pf-border bg-pf-well px-2 py-0.5 font-mono text-[10px] text-pf-cyan"
+            >
+              {maskUrlSecrets(settings.mcpWsUrl)}
+            </span>
           </p>
         </div>
       )}
 
       {/* Command Log Header */}
-      <div className="px-3 py-1.5 border-b border-[#252834] flex items-center justify-between bg-[#181a22] shrink-0">
-        <span className="text-[10px] font-semibold uppercase tracking-wider text-[#aeb4cd]">
+      <div className="px-3 py-1.5 border-b border-pf-border flex items-center justify-between bg-pf-panel shrink-0">
+        <span className="text-[10px] font-semibold uppercase tracking-wider text-pf-muted tabular-nums">
           Command Log ({logs.length})
         </span>
         <div className="flex items-center gap-1.5">
@@ -400,7 +405,7 @@ export const AICopilotPanel: React.FC = () => {
             disabled={!canUndo}
             onClick={undo}
             title="Undo Last Batch (Ctrl+Z)"
-            className="flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] text-[#cfd4e8] hover:bg-[#272a38] hover:text-white disabled:opacity-35 transition-colors"
+            className="flex items-center gap-1 rounded-[3px] px-1.5 py-0.5 text-[10px] font-medium text-pf-copper-hi hover:bg-pf-elevated disabled:opacity-35 transition-colors duration-100"
           >
             <Undo2 size={10} />
             <span>Undo</span>
@@ -413,7 +418,7 @@ export const AICopilotPanel: React.FC = () => {
               setExpandedLogIds({});
             }}
             title="Clear Command Log"
-            className="flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] text-[#cfd4e8] hover:bg-[#362329] hover:text-[#ffa8a8] disabled:opacity-35 transition-colors"
+            className="flex items-center gap-1 rounded-[3px] px-1.5 py-0.5 text-[10px] font-medium text-pf-muted hover:bg-[#3a1f22] hover:text-pf-danger disabled:opacity-35 transition-colors duration-100"
           >
             <Trash2 size={10} />
             <span>Clear</span>
@@ -422,10 +427,10 @@ export const AICopilotPanel: React.FC = () => {
       </div>
 
       {/* Independent Scrollable Command Log */}
-      <div className="flex-1 overflow-y-auto p-2 flex flex-col gap-2 min-h-0">
+      <div className="flex-1 overflow-y-auto p-2 flex flex-col gap-1.5 min-h-0 bg-pf-well">
         {logs.length === 0 ? (
-          <div className="text-center py-8 px-3 text-[11px] text-[#8d93ad]">
-            Executed <code className="font-mono text-[#f09a56]">CanvasCommand[]</code> batches from Gemini API or MCP will appear here.
+          <div className="text-center py-8 px-3 text-[11px] text-pf-subtle">
+            Executed <code className="font-mono text-pf-copper-hi">CanvasCommand[]</code> batches from Gemini API or MCP will appear here.
           </div>
         ) : (
           logs.map((entry) => {
@@ -438,38 +443,38 @@ export const AICopilotPanel: React.FC = () => {
             return (
               <div
                 key={entry.id}
-                className={`rounded border p-2.5 text-[11px] flex flex-col gap-1.5 ${
+                className={`rounded border p-2 text-[11px] flex flex-col gap-1.5 ${
                   isOk
-                    ? 'border-[#2c3144] bg-[#151720]'
+                    ? 'border-pf-border bg-pf-panel'
                     : isNoop
-                    ? 'border-[#5a4e36] bg-[#1e1b15]'
+                    ? 'border-pf-warning/40 bg-pf-warning/5'
                     : isRateLimited
-                    ? 'border-[#f59f00]/45 bg-[#251f14]'
-                    : 'border-[#ff6b6b]/45 bg-[#26161a]'
+                    ? 'border-pf-warning/50 bg-pf-warning/10'
+                    : 'border-pf-danger/45 bg-[#2a1518]'
                 }`}
               >
                 {/* Top Meta Row: Source + Status + Timestamp + Cmd Count */}
                 <div className="flex items-center justify-between gap-1.5">
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex items-center gap-1">
                     <span
-                      className={`rounded px-1.5 py-0.5 text-[9px] font-mono font-bold uppercase ${
+                      className={`rounded-[3px] px-1.5 py-0.5 text-[9px] font-mono font-bold uppercase ${
                         entry.source === 'mcp'
-                          ? 'bg-[#20c997]/20 text-[#63e6be]'
-                          : 'bg-[#c4511a]/25 text-[#f7bc86]'
+                          ? 'bg-pf-cyan-tint text-pf-cyan'
+                          : 'bg-pf-copper-tint text-pf-copper-hi'
                       }`}
                     >
                       {entry.source === 'mcp' ? 'MCP' : 'API'}
                     </span>
 
                     <span
-                      className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[9px] font-semibold ${
+                      className={`inline-flex items-center gap-1 rounded-[3px] px-1.5 py-0.5 text-[9px] font-semibold ${
                         isOk
-                          ? 'bg-[#20c997]/15 text-[#63e6be]'
+                          ? 'bg-pf-success/15 text-pf-success'
                           : isNoop
-                          ? 'bg-[#fcc419]/15 text-[#ffd43b]'
+                          ? 'bg-pf-warning/15 text-pf-warning'
                           : isRateLimited
-                          ? 'bg-[#f59f00]/20 text-[#ffd43b]'
-                          : 'bg-[#ff6b6b]/20 text-[#ffa8a8]'
+                          ? 'bg-pf-warning/20 text-pf-warning'
+                          : 'bg-pf-danger/20 text-pf-danger'
                       }`}
                     >
                       {isOk ? (
@@ -485,34 +490,34 @@ export const AICopilotPanel: React.FC = () => {
                     </span>
 
                     {entry.commands.length > 0 && (
-                      <span className="rounded bg-[#222634] px-1.5 py-0.5 text-[9px] font-mono text-[#cfd4e8]">
+                      <span className="rounded-[3px] bg-pf-elevated px-1.5 py-0.5 text-[9px] font-mono tabular-nums text-pf-muted">
                         {entry.commands.length} cmd{entry.commands.length > 1 ? 's' : ''}
                       </span>
                     )}
                   </div>
 
-                  <span className="text-[10px] font-mono text-[#8d93ad] shrink-0">
+                  <span className="text-[10px] font-mono tabular-nums text-pf-subtle shrink-0">
                     {entry.timestamp}
                   </span>
                 </div>
 
-                {/* Clean Wrapped Summary (no awkward truncation) */}
-                <div className="font-medium text-white leading-snug break-words">
+                {/* Clean Wrapped Summary */}
+                <div className="font-medium text-pf-text leading-snug break-words">
                   {entry.summary}
                 </div>
-                <div className="text-[10px] text-[#9ca3bc] leading-snug break-words">
+                <div className="text-[10px] text-pf-muted leading-snug break-words">
                   {entry.prompt}
                 </div>
 
                 {entry.errorMessage && (
-                  <div className="text-[10px] text-[#ffa8a8] leading-snug break-words">
+                  <div className="text-[10px] text-pf-danger leading-snug break-words">
                     {entry.errorMessage}
                   </div>
                 )}
 
                 {/* Collapsible Raw JSON + One-Click Copy JSON */}
                 {entry.commands.length > 0 && (
-                  <div className="pt-1 border-t border-[#242836] flex flex-col gap-1.5">
+                  <div className="pt-1 border-t border-pf-border flex flex-col gap-1.5">
                     <div className="flex items-center justify-between gap-2">
                       <button
                         type="button"
@@ -523,7 +528,7 @@ export const AICopilotPanel: React.FC = () => {
                           }))
                         }
                         aria-expanded={expanded}
-                        className="flex items-center gap-1 text-[10px] font-mono text-[#f09a56] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c4511a] rounded"
+                        className="flex items-center gap-1 text-[10px] font-mono text-pf-copper-hi hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pf-copper rounded"
                       >
                         {expanded ? <ChevronDown size={11} /> : <ChevronRight size={11} />}
                         <span>{expanded ? 'Hide JSON' : 'Inspect JSON'}</span>
@@ -533,12 +538,12 @@ export const AICopilotPanel: React.FC = () => {
                         type="button"
                         onClick={() => void handleCopyJson(entry.id, entry.commands)}
                         title="Copy raw JSON commands"
-                        className="flex items-center gap-1 rounded border border-[#323648] bg-[#1e2230] px-1.5 py-0.5 text-[10px] text-[#dfe3f5] hover:bg-[#2a2f42] transition-colors"
+                        className="flex items-center gap-1 rounded-[3px] border border-pf-border bg-pf-elevated px-1.5 py-0.5 text-[10px] text-pf-text hover:bg-pf-hover transition-colors duration-100"
                       >
                         {isCopied ? (
                           <>
-                            <Check size={10} className="text-[#20c997]" />
-                            <span className="text-[#63e6be]">Copied</span>
+                            <Check size={10} className="text-pf-success" />
+                            <span className="text-pf-success">Copied</span>
                           </>
                         ) : (
                           <>
@@ -550,7 +555,7 @@ export const AICopilotPanel: React.FC = () => {
                     </div>
 
                     {expanded && (
-                      <pre className="max-h-48 overflow-auto rounded bg-[#0e1016] p-2 text-[10px] font-mono text-[#d0d6ea] border border-[#242836] select-text whitespace-pre-wrap break-all">
+                      <pre className="max-h-48 overflow-auto rounded bg-pf-well p-2 text-[10px] font-mono text-pf-text border border-pf-border select-text whitespace-pre-wrap break-all">
                         {JSON.stringify(entry.commands, null, 2)}
                       </pre>
                     )}

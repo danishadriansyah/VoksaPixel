@@ -62,7 +62,47 @@ export interface Project {
   palette: string[];
 }
 
-export type ToolType = 'pencil' | 'eraser' | 'bucket' | 'eyedropper' | 'line' | 'rectangle';
+export type ToolType =
+  | 'select'
+  | 'pencil'
+  | 'eraser'
+  | 'bucket'
+  | 'eyedropper'
+  | 'line'
+  | 'rectangle'
+  | 'ellipse';
+
+export interface SelectionRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface PixelBuffer {
+  width: number;
+  height: number;
+  pixels: PixelColor[];
+}
+
+export interface FloatingSelection {
+  layerId: string;
+  frameIndex: number;
+  /** Original cleared area on the layer (null when pasted or duplicated) */
+  originRect: SelectionRect | null;
+  srcWidth: number;
+  srcHeight: number;
+  srcPixels: PixelColor[];
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface SymmetryConfig {
+  horizontal: boolean;
+  vertical: boolean;
+}
 
 export type CanvasCommand =
   | {

@@ -1,6 +1,13 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AlertTriangle, Grid3X3, Layers, Maximize, ZoomIn, ZoomOut } from 'lucide-react';
-import { bresenhamLine, rectanglePixels } from '../engine/pixelMath';
+import {
+  bresenhamLine,
+  constrainLine45End,
+  constrainSquareEnd,
+  ellipsePixels,
+  expandSymmetricPixels,
+  rectanglePixels,
+} from '../engine/pixelMath';
 import {
   renderCompositeFrame,
   renderTintedFrame,
@@ -8,17 +15,78 @@ import {
 } from '../engine/renderer';
 import { useAIStore } from '../store/useAIStore';
 import { useEditorStore } from '../store/useEditorStore';
-import type { GridPoint, PixelColor, PixelPoint } from '../types/editor';
+import type { GridPoint, PixelColor, PixelPoint, SelectionRect } from '../types/editor';
 import { FloatingPreview } from './FloatingPreview';
+
+type ResizeHandleId = 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w';
+
+interface HandlePosition {
+  id: ResizeHandleId;
+  sx: number;
+  sy: number;
+  cursor: string;
+}
+
+function getSelectionHandlePositions(
+  box: SelectionRect,
+  panX: number,
+  panY: number,
+  zoom: number
+): HandlePosition[] {
+  const x0 = panX + box.x * zoom;
+  const y0 = panY + box.y * zoom;
+  const x1 = panX + (box.x + box.width) * zoom;
+  const y1 = panY + (box.y + box.height) * zoom;
+  const mx = (x0 + x1) / 2;
+  const my = (y0 + y1) / 2;
+
+  return [
+    { id: 'nw', sx: x0, sy: y0, cursor: 'nwse-resize' },
+    { id: 'n', sx: mx, sy: y0, cursor: 'ns-resize' },
+    { id: 'ne', sx: x1, sy: y0, cursor: 'nesw-resize' },
+    { id: 'e', sx: x1, sy: my, cursor: 'ew-resize' },
+    { id: 'se', sx: x1, sy: y1, cursor: 'nwse-resize' },
+    { id: 's', sx: mx, sy: y1, cursor: 'ns-resize' },
+    { id: 'sw', sx: x0, sy: y1, cursor: 'nesw-resize' },
+    { id: 'w', sx: x0, sy: my, cursor: 'ew-resize' },
+  ];
+}
+
+function hitTestHandle(
+  lx: number,
+  ly: number,
+  box: SelectionRect,
+  panX: number,
+  panY: number,
+  zoom: number
+): HandlePosition | null {
+  const handles = getSelectionHandlePositions(box, panX, panY, zoom);
+  const hitRadius = 7;
+  for (let i = 0; i < handles.length; i++) {
+    const h = handles[i];
+    if (Math.abs(lx - h.sx) <= hitRadius && Math.abs(ly - h.sy) <= hitRadius) {
+      return h;
+    }
+  }
+  return null;
+}
+
+function isPointInsideBox(lx: number, ly: number, box: SelectionRect, panX: number, panY: number, zoom: number): boolean {
+  const x0 = panX + box.x * zoom;
+  const y0 = panY + box.y * zoom;
+  const x1 = panX + (box.x + box.width) * zoom;
+  const y1 = panY + (box.y + box.height) * zoom;
+  return lx >= x0 && lx <= x1 && ly >= y0 && ly <= y1;
+}
 
 function buildCheckerPattern(ctx: CanvasRenderingContext2D): CanvasPattern | null {
   const tile = document.createElement('canvas');
   tile.width = 16;
   tile.height = 16;
   const tctx = tile.getContext('2d')!;
-  tctx.fillStyle = '#262933';
+  tctx.fillStyle = '#16181f';
   tctx.fillRect(0, 0, 16, 16);
-  tctx.fillStyle = '#303442';
+  tctx.fillStyle = '#1f222b';
   tctx.fillRect(0, 0, 8, 8);
   tctx.fillRect(8, 8, 8, 8);
   return ctx.createPattern(tile, 'repeat');
@@ -42,6 +110,9 @@ export const CanvasViewport: React.FC = () => {
   const isPlaying = useEditorStore((s) => s.isPlaying);
   const hoverPixel = useEditorStore((s) => s.hoverPixel);
   const strokePreview = useEditorStore((s) => s.strokePreview);
+  const selection = useEditorStore((s) => s.selection);
+  const floatingSelection = useEditorStore((s) => s.floatingSelection);
+  const symmetry = useEditorStore((s) => s.symmetry);
   const toastMessage = useEditorStore((s) => s.toastMessage);
 
   const setZoomAndPan = useEditorStore((s) => s.setZoomAndPan);
@@ -50,6 +121,10 @@ export const CanvasViewport: React.FC = () => {
   const toggleOnionSkin = useEditorStore((s) => s.toggleOnionSkin);
   const setHoverPixel = useEditorStore((s) => s.setHoverPixel);
   const setStrokePreview = useEditorStore((s) => s.setStrokePreview);
+  const setSelection = useEditorStore((s) => s.setSelection);
+  const liftSelection = useEditorStore((s) => s.liftSelection);
+  const updateFloatingSelection = useEditorStore((s) => s.updateFloatingSelection);
+  const commitFloatingSelection = useEditorStore((s) => s.commitFloatingSelection);
   const setActiveColor = useEditorStore((s) => s.setActiveColor);
   const setSecondaryColor = useEditorStore((s) => s.setSecondaryColor);
   const setPlaying = useEditorStore((s) => s.setPlaying);
@@ -65,6 +140,8 @@ export const CanvasViewport: React.FC = () => {
   const [spacePressed, setSpacePressed] = useState(false);
   const [altPressed, setAltPressed] = useState(false);
   const [isPanning, setIsPanning] = useState(false);
+  const [hoverSelectCursor, setHoverSelectCursor] = useState<string | null>(null);
+  const [marqueeDraft, setMarqueeDraft] = useState<SelectionRect | null>(null);
 
   // Active interaction refs
   const panStartRef = useRef<{
@@ -74,8 +151,31 @@ export const CanvasViewport: React.FC = () => {
     origPanY: number;
   } | null>(null);
 
+  const selectSessionRef = useRef<
+    | {
+        kind: 'marquee';
+        startPt: GridPoint;
+        moved: boolean;
+      }
+    | {
+        kind: 'move';
+        startClientX: number;
+        startClientY: number;
+        origX: number;
+        origY: number;
+      }
+    | {
+        kind: 'resize';
+        handle: ResizeHandleId;
+        startClientX: number;
+        startClientY: number;
+        origBox: SelectionRect;
+      }
+    | null
+  >(null);
+
   const drawSessionRef = useRef<{
-    mode: 'stroke' | 'line' | 'rectangle' | 'eyedropper';
+    mode: 'stroke' | 'line' | 'rectangle' | 'ellipse' | 'eyedropper';
     color: PixelColor;
     secondaryButton: boolean;
     startPoint: GridPoint;
@@ -194,15 +294,15 @@ export const CanvasViewport: React.FC = () => {
       ctx.save();
       ctx.scale(dpr, dpr);
 
-      // Workspace backdrop
-      ctx.fillStyle = '#121318';
+      // Workspace backdrop (Stitch obsidian lowest well)
+      ctx.fillStyle = '#0d0e13';
       ctx.fillRect(0, 0, viewportSize.width, viewportSize.height);
 
       const spriteW = project.width * zoom;
       const spriteH = project.height * zoom;
 
       // Subtle shadow behind sprite canvas
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
       ctx.fillRect(panX + 4, panY + 6, spriteW, spriteH);
 
       // Checkerboard background clipped to sprite bounds
@@ -252,16 +352,38 @@ export const CanvasViewport: React.FC = () => {
         }
       }
 
-      // Active Composite Frame + live stroke preview
+      // Active Composite Frame + live stroke preview + floating selection
       const compositeCanvas = renderCompositeFrame(
         project,
         activeFrameIndex,
         undefined,
         strokePreview,
-        'viewport_main'
+        'viewport_main',
+        floatingSelection
       );
       ctx.imageSmoothingEnabled = false;
       ctx.drawImage(compositeCanvas, panX, panY, spriteW, spriteH);
+
+      // Symmetry axis guides (Illustrator/CorelDRAW Mirror Guides)
+      if (symmetry.horizontal || symmetry.vertical) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(240, 154, 86, 0.72)';
+        ctx.lineWidth = 1;
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        if (symmetry.horizontal) {
+          const midX = Math.floor(panX + spriteW / 2) + 0.5;
+          ctx.moveTo(midX, panY);
+          ctx.lineTo(midX, panY + spriteH);
+        }
+        if (symmetry.vertical) {
+          const midY = Math.floor(panY + spriteH / 2) + 0.5;
+          ctx.moveTo(panX, midY);
+          ctx.lineTo(panX + spriteW, midY);
+        }
+        ctx.stroke();
+        ctx.restore();
+      }
 
       // 1px Pixel Grid Overlay
       if (showGrid && zoom >= 4) {
@@ -285,7 +407,7 @@ export const CanvasViewport: React.FC = () => {
       ctx.restore();
 
       // Sprite boundary frame
-      ctx.strokeStyle = '#474c63';
+      ctx.strokeStyle = '#38393e';
       ctx.lineWidth = 1;
       ctx.strokeRect(
         Math.floor(panX) + 0.5,
@@ -294,11 +416,51 @@ export const CanvasViewport: React.FC = () => {
         spriteH
       );
 
+      // Selection Marquee & 8-Handle Free Transform Bounding Box (Stitch Cyan / Copper)
+      const displayedSelection = marqueeDraft ?? floatingSelection ?? selection;
+      if (displayedSelection && !isPlaying) {
+        const sx = Math.floor(panX + displayedSelection.x * zoom) + 0.5;
+        const sy = Math.floor(panY + displayedSelection.y * zoom) + 0.5;
+        const sw = Math.max(1, displayedSelection.width * zoom);
+        const sh = Math.max(1, displayedSelection.height * zoom);
+
+        ctx.save();
+        ctx.lineWidth = 1;
+        ctx.strokeStyle = 'rgba(13, 14, 19, 0.9)';
+        ctx.strokeRect(sx, sy, sw, sh);
+
+        ctx.strokeStyle = floatingSelection ? '#e07a42' : '#5cd6ed';
+        ctx.setLineDash([4, 4]);
+        ctx.strokeRect(sx, sy, sw, sh);
+        ctx.setLineDash([]);
+
+        // Draw 8 Illustrator/CorelDRAW resize handles when not actively drawing a brand-new marquee
+        if (!marqueeDraft) {
+          const handles = getSelectionHandlePositions(displayedSelection, panX, panY, zoom);
+          const hs = 6;
+          for (let i = 0; i < handles.length; i++) {
+            const h = handles[i];
+            ctx.fillStyle = floatingSelection ? '#ffb692' : '#e3e2e8';
+            ctx.strokeStyle = floatingSelection ? '#e07a42' : '#5cd6ed';
+            ctx.lineWidth = 1;
+            ctx.fillRect(Math.round(h.sx - hs / 2), Math.round(h.sy - hs / 2), hs, hs);
+            ctx.strokeRect(
+              Math.round(h.sx - hs / 2) + 0.5,
+              Math.round(h.sy - hs / 2) + 0.5,
+              hs,
+              hs
+            );
+          }
+        }
+        ctx.restore();
+      }
+
       // Real-time hover pixel cursor preview
       if (
         hoverPixel &&
         !isPlaying &&
         !isPanning &&
+        activeTool !== 'select' &&
         hoverPixel.x >= 0 &&
         hoverPixel.x < project.width &&
         hoverPixel.y >= 0 &&
@@ -352,6 +514,10 @@ export const CanvasViewport: React.FC = () => {
     isPlaying,
     hoverPixel,
     strokePreview,
+    selection,
+    floatingSelection,
+    marqueeDraft,
+    symmetry,
     activeTool,
     activeColor,
     altPressed,
@@ -459,9 +625,76 @@ export const CanvasViewport: React.FC = () => {
       return;
     }
 
+    // Select & Free-Transform Tool (M)
+    if (activeTool === 'select' && e.button === 0) {
+      if (isPlaying) setPlaying(false);
+      const rect = canvasRef.current?.getBoundingClientRect();
+      const lx = rect ? e.clientX - rect.left : 0;
+      const ly = rect ? e.clientY - rect.top : 0;
+      const activeBox = floatingSelection ?? selection;
+
+      // 1. Check 8 transform resize handles first
+      if (activeBox) {
+        const hitHandle = hitTestHandle(lx, ly, activeBox, panX, panY, zoom);
+        if (hitHandle) {
+          if (!floatingSelection && !liftSelection()) return;
+          const lifted = useEditorStore.getState().floatingSelection ?? activeBox;
+          e.currentTarget.setPointerCapture(e.pointerId);
+          selectSessionRef.current = {
+            kind: 'resize',
+            handle: hitHandle.id,
+            startClientX: e.clientX,
+            startClientY: e.clientY,
+            origBox: {
+              x: lifted.x,
+              y: lifted.y,
+              width: lifted.width,
+              height: lifted.height,
+            },
+          };
+          return;
+        }
+
+        // 2. Drag inside selection box -> lift & move
+        if (isPointInsideBox(lx, ly, activeBox, panX, panY, zoom)) {
+          if (!floatingSelection && !liftSelection()) return;
+          const lifted = useEditorStore.getState().floatingSelection ?? activeBox;
+          e.currentTarget.setPointerCapture(e.pointerId);
+          selectSessionRef.current = {
+            kind: 'move',
+            startClientX: e.clientX,
+            startClientY: e.clientY,
+            origX: lifted.x,
+            origY: lifted.y,
+          };
+          return;
+        }
+      }
+
+      // 3. Click outside -> commit existing floating transform and start new marquee
+      if (floatingSelection) {
+        commitFloatingSelection(false);
+      }
+      e.currentTarget.setPointerCapture(e.pointerId);
+      const clampedStart: GridPoint = {
+        x: Math.max(0, Math.min(project.width - 1, pt.x)),
+        y: Math.max(0, Math.min(project.height - 1, pt.y)),
+      };
+      selectSessionRef.current = {
+        kind: 'marquee',
+        startPt: clampedStart,
+        moved: false,
+      };
+      setMarqueeDraft({ x: clampedStart.x, y: clampedStart.y, width: 1, height: 1 });
+      return;
+    }
+
     // Validate active layer before mutating canvas
     if (isPlaying) {
       setPlaying(false);
+    }
+    if (floatingSelection) {
+      commitFloatingSelection(false);
     }
     const activeLayer = project.layers.find((l) => l.id === activeLayerId);
     if (!activeLayer) return;
@@ -498,7 +731,15 @@ export const CanvasViewport: React.FC = () => {
     if (activeTool === 'pencil' || activeTool === 'eraser') {
       const strokeMap = new Map<string, PixelPoint>();
       if (isInBounds(pt)) {
-        strokeMap.set(`${pt.x},${pt.y}`, { x: pt.x, y: pt.y, color: drawColor });
+        const expanded = expandSymmetricPixels(
+          [{ x: pt.x, y: pt.y, color: drawColor }],
+          project.width,
+          project.height,
+          symmetry
+        );
+        for (const p of expanded) {
+          strokeMap.set(`${p.x},${p.y}`, p);
+        }
       }
       drawSessionRef.current = {
         mode: 'stroke',
@@ -516,9 +757,14 @@ export const CanvasViewport: React.FC = () => {
       return;
     }
 
-    if (activeTool === 'line' || activeTool === 'rectangle') {
+    if (activeTool === 'line' || activeTool === 'rectangle' || activeTool === 'ellipse') {
       const initialPixels: PixelPoint[] = isInBounds(pt)
-        ? [{ x: pt.x, y: pt.y, color: drawColor }]
+        ? expandSymmetricPixels(
+            [{ x: pt.x, y: pt.y, color: drawColor }],
+            project.width,
+            project.height,
+            symmetry
+          )
         : [];
       drawSessionRef.current = {
         mode: activeTool,
@@ -551,6 +797,95 @@ export const CanvasViewport: React.FC = () => {
     const pt = clientToGrid(e.clientX, e.clientY);
     setHoverPixel(pt);
 
+    // Handle active Select / Move / Resize drag session
+    const selSession = selectSessionRef.current;
+    if (selSession) {
+      if (selSession.kind === 'marquee') {
+        const cx = Math.max(0, Math.min(project.width - 1, pt.x));
+        const cy = Math.max(0, Math.min(project.height - 1, pt.y));
+        if (cx !== selSession.startPt.x || cy !== selSession.startPt.y) {
+          selSession.moved = true;
+        }
+        const minX = Math.min(selSession.startPt.x, cx);
+        const maxX = Math.max(selSession.startPt.x, cx);
+        const minY = Math.min(selSession.startPt.y, cy);
+        const maxY = Math.max(selSession.startPt.y, cy);
+        setMarqueeDraft({
+          x: minX,
+          y: minY,
+          width: maxX - minX + 1,
+          height: maxY - minY + 1,
+        });
+        return;
+      }
+
+      if (selSession.kind === 'move') {
+        const dx = Math.round((e.clientX - selSession.startClientX) / zoom);
+        const dy = Math.round((e.clientY - selSession.startClientY) / zoom);
+        updateFloatingSelection({
+          x: selSession.origX + dx,
+          y: selSession.origY + dy,
+        });
+        return;
+      }
+
+      if (selSession.kind === 'resize') {
+        const dx = Math.round((e.clientX - selSession.startClientX) / zoom);
+        const dy = Math.round((e.clientY - selSession.startClientY) / zoom);
+        const { x: ox, y: oy, width: ow, height: oh } = selSession.origBox;
+        const h = selSession.handle;
+
+        let x0 = ox;
+        let y0 = oy;
+        let x1 = ox + ow;
+        let y1 = oy + oh;
+
+        if (h.includes('w')) x0 = Math.min(x1 - 1, ox + dx);
+        if (h.includes('e')) x1 = Math.max(x0 + 1, ox + ow + dx);
+        if (h.includes('n')) y0 = Math.min(y1 - 1, oy + dy);
+        if (h.includes('s')) y1 = Math.max(y0 + 1, oy + oh + dy);
+
+        let nextW = Math.max(1, x1 - x0);
+        let nextH = Math.max(1, y1 - y0);
+
+        // Hold Shift on corner handles to lock exact aspect ratio (Illustrator/CorelDRAW)
+        const isCorner = h.length === 2;
+        if (e.shiftKey && isCorner && oh > 0) {
+          const ratio = ow / oh;
+          if (Math.abs(nextW - ow) >= Math.abs(nextH - oh)) {
+            nextH = Math.max(1, Math.round(nextW / ratio));
+          } else {
+            nextW = Math.max(1, Math.round(nextH * ratio));
+          }
+          if (h.includes('w')) x0 = x1 - nextW;
+          if (h.includes('n')) y0 = y1 - nextH;
+        }
+
+        updateFloatingSelection({ x: x0, y: y0, width: nextW, height: nextH });
+        return;
+      }
+    }
+
+    // Update hover cursor for Select tool handles / move area
+    if (activeTool === 'select' && !drawSessionRef.current) {
+      const rect = canvasRef.current?.getBoundingClientRect();
+      const activeBox = floatingSelection ?? selection;
+      if (rect && activeBox) {
+        const lx = e.clientX - rect.left;
+        const ly = e.clientY - rect.top;
+        const hh = hitTestHandle(lx, ly, activeBox, panX, panY, zoom);
+        if (hh) {
+          setHoverSelectCursor(hh.cursor);
+        } else if (isPointInsideBox(lx, ly, activeBox, panX, panY, zoom)) {
+          setHoverSelectCursor('move');
+        } else {
+          setHoverSelectCursor(null);
+        }
+      } else {
+        setHoverSelectCursor(null);
+      }
+    }
+
     const session = drawSessionRef.current;
     if (!session) return;
 
@@ -561,13 +896,19 @@ export const CanvasViewport: React.FC = () => {
 
     if (session.mode === 'stroke') {
       const points = bresenhamLine(session.lastPoint.x, session.lastPoint.y, pt.x, pt.y);
-      let added = false;
+      const rawBatch: PixelPoint[] = [];
       for (let i = 0; i < points.length; i++) {
-        const p = points[i];
-        if (!isInBounds(p)) continue;
+        if (isInBounds(points[i])) {
+          rawBatch.push({ x: points[i].x, y: points[i].y, color: session.color });
+        }
+      }
+      const expanded = expandSymmetricPixels(rawBatch, project.width, project.height, symmetry);
+      let added = false;
+      for (let i = 0; i < expanded.length; i++) {
+        const p = expanded[i];
         const key = `${p.x},${p.y}`;
         if (!session.strokeMap.has(key)) {
-          session.strokeMap.set(key, { x: p.x, y: p.y, color: session.color });
+          session.strokeMap.set(key, p);
           added = true;
         }
       }
@@ -583,41 +924,56 @@ export const CanvasViewport: React.FC = () => {
     }
 
     if (session.mode === 'line') {
-      const points = bresenhamLine(session.startPoint.x, session.startPoint.y, pt.x, pt.y);
-      const pixels: PixelPoint[] = [];
+      const endPt = e.shiftKey
+        ? constrainLine45End(session.startPoint.x, session.startPoint.y, pt.x, pt.y)
+        : pt;
+      const points = bresenhamLine(session.startPoint.x, session.startPoint.y, endPt.x, endPt.y);
+      const raw: PixelPoint[] = [];
       for (let i = 0; i < points.length; i++) {
         if (isInBounds(points[i])) {
-          pixels.push({ x: points[i].x, y: points[i].y, color: session.color });
+          raw.push({ x: points[i].x, y: points[i].y, color: session.color });
         }
       }
-      session.lastPoint = pt;
+      session.lastPoint = endPt;
       setStrokePreview({
         layerId: activeLayerId,
         frameIndex: activeFrameIndex,
-        pixels,
+        pixels: expandSymmetricPixels(raw, project.width, project.height, symmetry),
       });
       return;
     }
 
-    if (session.mode === 'rectangle') {
-      const points = rectanglePixels(
-        session.startPoint.x,
-        session.startPoint.y,
-        pt.x,
-        pt.y,
-        rectangleFilled
-      );
-      const pixels: PixelPoint[] = [];
+    if (session.mode === 'rectangle' || session.mode === 'ellipse') {
+      const endPt = e.shiftKey
+        ? constrainSquareEnd(session.startPoint.x, session.startPoint.y, pt.x, pt.y)
+        : pt;
+      const points =
+        session.mode === 'rectangle'
+          ? rectanglePixels(
+              session.startPoint.x,
+              session.startPoint.y,
+              endPt.x,
+              endPt.y,
+              rectangleFilled
+            )
+          : ellipsePixels(
+              session.startPoint.x,
+              session.startPoint.y,
+              endPt.x,
+              endPt.y,
+              rectangleFilled
+            );
+      const raw: PixelPoint[] = [];
       for (let i = 0; i < points.length; i++) {
         if (isInBounds(points[i])) {
-          pixels.push({ x: points[i].x, y: points[i].y, color: session.color });
+          raw.push({ x: points[i].x, y: points[i].y, color: session.color });
         }
       }
-      session.lastPoint = pt;
+      session.lastPoint = endPt;
       setStrokePreview({
         layerId: activeLayerId,
         frameIndex: activeFrameIndex,
-        pixels,
+        pixels: expandSymmetricPixels(raw, project.width, project.height, symmetry),
       });
     }
   };
@@ -630,6 +986,21 @@ export const CanvasViewport: React.FC = () => {
     if (panStartRef.current) {
       panStartRef.current = null;
       setIsPanning(false);
+      return;
+    }
+
+    const selSession = selectSessionRef.current;
+    if (selSession) {
+      selectSessionRef.current = null;
+      if (selSession.kind === 'marquee') {
+        const draft = marqueeDraft;
+        setMarqueeDraft(null);
+        if (selSession.moved && draft) {
+          setSelection(draft);
+        } else {
+          setSelection(null);
+        }
+      }
       return;
     }
 
@@ -665,6 +1036,8 @@ export const CanvasViewport: React.FC = () => {
     ? 'grab'
     : altPressed || activeTool === 'eyedropper'
     ? 'copy'
+    : activeTool === 'select' && hoverSelectCursor
+    ? hoverSelectCursor
     : 'crosshair';
 
   const hoverInside =
@@ -682,7 +1055,7 @@ export const CanvasViewport: React.FC = () => {
     : null;
 
   return (
-    <div className="relative flex-1 flex flex-col overflow-hidden bg-[#121318]">
+    <div className="relative flex-1 flex flex-col overflow-hidden bg-pf-well">
       {/* Canvas Container */}
       <div ref={containerRef} className="relative flex-1 overflow-hidden">
         <canvas
@@ -708,7 +1081,7 @@ export const CanvasViewport: React.FC = () => {
           <div
             role="status"
             aria-live="polite"
-            className="pointer-events-none absolute top-3 left-3 flex items-center gap-1.5 rounded border border-[#f59f00]/45 bg-[#231f16]/90 px-2.5 py-1 text-[11px] text-[#ffd43b] shadow"
+            className="pointer-events-none absolute top-3 left-3 flex items-center gap-1.5 rounded border border-pf-warning/45 bg-pf-bar/95 px-2.5 py-1 text-[11px] text-pf-warning shadow-lg"
           >
             <AlertTriangle size={12} className="shrink-0" />
             <span>{layerBlockedReason}</span>
@@ -720,7 +1093,7 @@ export const CanvasViewport: React.FC = () => {
           <div
             role="status"
             aria-live="polite"
-            className="pointer-events-none absolute bottom-4 left-1/2 -translate-x-1/2 flex items-center gap-1.5 rounded-md border border-[#f59f00]/50 bg-[#232018]/95 px-3 py-1.5 text-xs font-medium text-[#ffd43b] shadow-lg"
+            className="pointer-events-none absolute bottom-4 left-1/2 -translate-x-1/2 flex items-center gap-1.5 rounded-md border border-pf-copper/60 bg-pf-bar/95 px-3 py-1.5 text-xs font-medium text-pf-copper-hi shadow-xl"
           >
             <AlertTriangle size={13} className="shrink-0" />
             <span>{toastMessage}</span>
@@ -729,20 +1102,20 @@ export const CanvasViewport: React.FC = () => {
       </div>
 
       {/* Bottom Viewport Status Bar */}
-      <div className="h-7 shrink-0 border-t border-[#292c38] bg-[#1a1c24] px-3 flex items-center justify-between text-[11px] text-[#9ca3bc]">
-        <div className="flex items-center gap-3">
+      <div className="h-8 shrink-0 border-t border-pf-border bg-pf-bar px-3 flex items-center justify-between text-[11px] text-pf-muted">
+        <div className="flex items-center gap-2.5 min-w-0">
           <button
             type="button"
             onClick={() => setShowResizeModal(true)}
             title="Click to Resize Canvas"
-            className="font-mono text-[#dfe3f5] hover:text-white hover:bg-[#272a38] rounded px-1.5 py-0.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c4511a]"
+            className="whitespace-nowrap shrink-0 font-mono tabular-nums text-pf-text hover:bg-pf-elevated rounded-[3px] px-1.5 py-0.5 transition-colors duration-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pf-copper"
           >
             {project.width} × {project.height} px
           </button>
-          <span className="font-mono w-24 text-[#cfd4e8]">
-            {hoverInside ? `X:${hoverPixel.x}  Y:${hoverPixel.y}` : 'X:--  Y:--'}
+          <span className="whitespace-nowrap shrink-0 font-mono tabular-nums w-[88px] text-pf-copper-hi">
+            {hoverInside ? `X:${hoverPixel.x} Y:${hoverPixel.y}` : 'X:-- Y:--'}
           </span>
-          <span className="hidden xl:inline text-[#848aa6]">
+          <span className="hidden 2xl:inline whitespace-nowrap truncate text-pf-subtle">
             Right-click: 2nd · Space/Mid-drag: Pan · Alt+Click: Pick
           </span>
         </div>
@@ -753,13 +1126,13 @@ export const CanvasViewport: React.FC = () => {
             onClick={toggleOnionSkin}
             aria-pressed={onionSkin}
             title="Toggle Onion Skinning (O)"
-            className={`flex items-center gap-1 rounded px-2 py-0.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c4511a] ${
+            className={`flex items-center gap-1 rounded-[3px] border px-2 py-0.5 text-[10px] font-medium transition-colors duration-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pf-copper ${
               onionSkin
-                ? 'bg-[#c4511a]/20 text-[#f09a56] border border-[#c4511a]/50'
-                : 'hover:bg-[#272a36] text-[#9ca3bc]'
+                ? 'bg-pf-copper-tint text-pf-copper-hi border-pf-copper'
+                : 'border-pf-border bg-pf-elevated/60 text-pf-muted hover:bg-pf-elevated hover:text-pf-text'
             }`}
           >
-            <Layers size={12} />
+            <Layers size={11} />
             <span>Onion</span>
           </button>
 
@@ -768,17 +1141,17 @@ export const CanvasViewport: React.FC = () => {
             onClick={toggleGrid}
             aria-pressed={showGrid}
             title="Toggle 1px Pixel Grid (#)"
-            className={`flex items-center gap-1 rounded px-2 py-0.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c4511a] ${
+            className={`flex items-center gap-1 rounded-[3px] border px-2 py-0.5 text-[10px] font-medium transition-colors duration-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pf-copper ${
               showGrid
-                ? 'bg-[#c4511a]/20 text-[#f09a56] border border-[#c4511a]/50'
-                : 'hover:bg-[#272a36] text-[#9ca3bc]'
+                ? 'bg-pf-copper-tint text-pf-copper-hi border-pf-copper'
+                : 'border-pf-border bg-pf-elevated/60 text-pf-muted hover:bg-pf-elevated hover:text-pf-text'
             }`}
           >
-            <Grid3X3 size={12} />
+            <Grid3X3 size={11} />
             <span>Grid</span>
           </button>
 
-          <div className="h-3.5 w-px bg-[#2d3140] mx-1" />
+          <div className="h-3.5 w-px bg-pf-border mx-1" />
 
           <button
             type="button"
@@ -795,12 +1168,12 @@ export const CanvasViewport: React.FC = () => {
             }}
             title="Zoom Out"
             aria-label="Zoom Out"
-            className="rounded p-1 hover:bg-[#272a36] hover:text-white transition-colors"
+            className="rounded-[3px] p-1 hover:bg-pf-elevated hover:text-pf-text transition-colors duration-100"
           >
             <ZoomOut size={12} />
           </button>
 
-          <span className="font-mono text-[#dfe3f5] w-12 text-center">
+          <span className="font-mono tabular-nums text-pf-text w-12 text-center">
             {Math.round(zoom * 100)}%
           </span>
 
@@ -819,7 +1192,7 @@ export const CanvasViewport: React.FC = () => {
             }}
             title="Zoom In"
             aria-label="Zoom In"
-            className="rounded p-1 hover:bg-[#272a36] hover:text-white transition-colors"
+            className="rounded-[3px] p-1 hover:bg-pf-elevated hover:text-pf-text transition-colors duration-100"
           >
             <ZoomIn size={12} />
           </button>
@@ -828,9 +1201,10 @@ export const CanvasViewport: React.FC = () => {
             type="button"
             onClick={requestViewportFit}
             title="Fit Canvas to Viewport (0)"
-            className="rounded p-1 hover:bg-[#272a36] hover:text-white transition-colors"
+            className="rounded-[3px] border border-pf-border bg-pf-elevated px-1.5 py-0.5 text-[10px] font-medium text-pf-text hover:bg-pf-hover transition-colors duration-100 flex items-center gap-1"
           >
-            <Maximize size={12} />
+            <Maximize size={10} />
+            <span>Fit</span>
           </button>
         </div>
       </div>

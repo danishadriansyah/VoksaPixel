@@ -1,5 +1,33 @@
 @import "tailwindcss";
 
+@theme {
+  --color-pf-well: #0d0e13;
+  --color-pf-base: #121318;
+  --color-pf-panel: #1a1b20;
+  --color-pf-bar: #1e1f24;
+  --color-pf-elevated: #292a2f;
+  --color-pf-hover: #34343a;
+  --color-pf-bright: #38393e;
+  --color-pf-border: #2f3035;
+  --color-pf-border-strong: #3f4149;
+  --color-pf-text: #e3e2e8;
+  --color-pf-muted: #b4b3bc;
+  --color-pf-subtle: #76767d;
+  --color-pf-copper: #e07a42;
+  --color-pf-copper-hi: #ffb692;
+  --color-pf-copper-ink: #1a0a00;
+  --color-pf-copper-tint: #3d2d25;
+  --color-pf-cyan: #5cd6ed;
+  --color-pf-cyan-tint: #004e5a;
+  --color-pf-success: #4ade80;
+  --color-pf-warning: #fbbf24;
+  --color-pf-danger: #f87171;
+
+  --font-headline: "Space Grotesk", "Geist", system-ui, -apple-system, sans-serif;
+  --font-sans: "Geist", "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: "Space Mono", "Cascadia Code", "JetBrains Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+
 @layer base {
   :root {
     color-scheme: dark;
@@ -17,15 +45,22 @@
     margin: 0;
     padding: 0;
     overflow: hidden;
-    background-color: #16171d;
-    color: #e4e6ef;
-    font-family: "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+    background-color: #0d0e13;
+    color: #e3e2e8;
+    font-family: var(--font-sans);
     user-select: none;
   }
 
-  code, pre, kbd, .font-mono {
-    font-family: "Cascadia Code", "JetBrains Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
+  code,
+  pre,
+  kbd,
+  .font-mono {
+    font-family: var(--font-mono);
   }
+}
+
+.font-headline {
+  font-family: var(--font-headline);
 }
 
 .pixelated-canvas {
@@ -34,31 +69,78 @@
 }
 
 .checker-bg {
-  background-color: #24262f;
+  background-color: #16181f;
   background-image:
-    linear-gradient(45deg, #2e313d 25%, transparent 25%),
-    linear-gradient(-45deg, #2e313d 25%, transparent 25%),
-    linear-gradient(45deg, transparent 75%, #2e313d 75%),
-    linear-gradient(-45deg, transparent 75%, #2e313d 75%);
+    linear-gradient(45deg, #21242e 25%, transparent 25%),
+    linear-gradient(-45deg, #21242e 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #21242e 75%),
+    linear-gradient(-45deg, transparent 75%, #21242e 75%);
   background-size: 12px 12px;
   background-position: 0 0, 0 6px, 6px -6px, -6px 0;
 }
 
-/* Compact studio scrollbars */
+/* Stitch Pro Studio Compact range sliders */
+input[type="range"].pf-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+}
+
+input[type="range"].pf-slider::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 9999px;
+  background: #292a2f;
+}
+
+input[type="range"].pf-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 9999px;
+  background: #e07a42;
+  margin-top: -3px;
+  cursor: pointer;
+  transition: background-color 100ms ease-out, transform 100ms ease-out;
+}
+
+input[type="range"].pf-slider:hover::-webkit-slider-thumb {
+  background: #ffb692;
+  transform: scale(1.1);
+}
+
+input[type="range"].pf-hsl-slider {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+input[type="range"].pf-hsl-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 11px;
+  height: 11px;
+  border-radius: 9999px;
+  background: #e3e2e8;
+  border: 2px solid #0d0e13;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.35);
+  cursor: pointer;
+}
+
+/* Compact obsidian studio scrollbars */
 ::-webkit-scrollbar {
-  width: 7px;
-  height: 7px;
+  width: 6px;
+  height: 6px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #1a1b22;
+  background: #121318;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #343746;
-  border-radius: 4px;
+  background: #2f3035;
+  border-radius: 3px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #484c61;
+  background: #464852;
 }

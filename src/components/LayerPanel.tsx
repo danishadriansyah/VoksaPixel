@@ -38,19 +38,19 @@ export const LayerPanel: React.FC = () => {
   return (
     <div className="flex-1 flex flex-col overflow-hidden min-h-0">
       {/* Layers Header & Controls */}
-      <div className="px-2.5 py-2 border-b border-[#292c38] flex items-center justify-between shrink-0">
-        <span className="text-[11px] font-semibold uppercase tracking-wider text-[#aeb4cd]">
+      <div className="px-3 py-2 border-b border-pf-border flex items-center justify-between shrink-0">
+        <span className="text-[11px] font-semibold uppercase tracking-wider text-pf-muted">
           Layers ({layers.length})
         </span>
-        <div className="flex items-center gap-0.5">
+        <div className="flex items-center gap-1">
           <button
             type="button"
             onClick={() => executeCommands([{ type: 'CREATE_LAYER' }])}
             title="New Layer"
             aria-label="New Layer"
-            className="rounded p-1 text-[#aeb4cd] hover:bg-[#272a38] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c4511a] transition-colors"
+            className="w-6 h-6 rounded-[3px] border border-pf-border bg-pf-elevated flex items-center justify-center text-pf-text hover:bg-pf-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pf-copper transition-colors duration-100"
           >
-            <Plus size={13} />
+            <Plus size={12} />
           </button>
           <button
             type="button"
@@ -67,9 +67,9 @@ export const LayerPanel: React.FC = () => {
             }}
             title="Move Layer Up"
             aria-label="Move Layer Up"
-            className="rounded p-1 text-[#aeb4cd] hover:bg-[#272a38] hover:text-white disabled:opacity-30 disabled:pointer-events-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c4511a] transition-colors"
+            className="w-6 h-6 rounded-[3px] border border-pf-border bg-pf-elevated flex items-center justify-center text-pf-text hover:bg-pf-hover disabled:opacity-30 disabled:pointer-events-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pf-copper transition-colors duration-100"
           >
-            <ArrowUp size={13} />
+            <ArrowUp size={12} />
           </button>
           <button
             type="button"
@@ -86,9 +86,9 @@ export const LayerPanel: React.FC = () => {
             }}
             title="Move Layer Down"
             aria-label="Move Layer Down"
-            className="rounded p-1 text-[#aeb4cd] hover:bg-[#272a38] hover:text-white disabled:opacity-30 disabled:pointer-events-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c4511a] transition-colors"
+            className="w-6 h-6 rounded-[3px] border border-pf-border bg-pf-elevated flex items-center justify-center text-pf-text hover:bg-pf-hover disabled:opacity-30 disabled:pointer-events-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pf-copper transition-colors duration-100"
           >
-            <ArrowDown size={13} />
+            <ArrowDown size={12} />
           </button>
           <button
             type="button"
@@ -99,17 +99,17 @@ export const LayerPanel: React.FC = () => {
             }}
             title="Delete Layer"
             aria-label="Delete Layer"
-            className="rounded p-1 text-[#aeb4cd] hover:bg-[#3a242c] hover:text-[#ff8787] disabled:opacity-30 disabled:pointer-events-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c4511a] transition-colors"
+            className="w-6 h-6 rounded-[3px] border border-pf-border bg-pf-elevated flex items-center justify-center text-pf-muted hover:bg-[#3a1f22] hover:text-pf-danger disabled:opacity-30 disabled:pointer-events-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pf-copper transition-colors duration-100"
           >
-            <Trash2 size={13} />
+            <Trash2 size={12} />
           </button>
         </div>
       </div>
 
       {/* Opacity Slider for Active Layer */}
       {activeLayer && (
-        <div className="px-2.5 py-2 border-b border-[#242733] bg-[#181a22] flex items-center gap-2 text-[11px] shrink-0">
-          <span className="text-[#9ca3bc] shrink-0">Opacity</span>
+        <div className="px-3 py-2 border-b border-pf-border bg-pf-bar/60 flex items-center gap-2 text-[11px] shrink-0">
+          <span className="text-pf-muted shrink-0">Opacity</span>
           <input
             type="range"
             aria-label="Layer Opacity"
@@ -132,26 +132,26 @@ export const LayerPanel: React.FC = () => {
                 { coalesceKey: `opacity:${activeLayer.id}:${opacityDragNonce.current}` }
               );
             }}
-            className="flex-1 h-1.5 accent-[#c4511a] cursor-pointer"
+            className="pf-slider flex-1 cursor-pointer"
           />
-          <span className="w-8 text-right font-mono text-[#dfe3f5]">
+          <span className="w-8 text-right font-mono tabular-nums text-pf-text">
             {Math.round(activeLayer.opacity * 100)}%
           </span>
         </div>
       )}
 
       {/* Layer Stack (Clean Sibling Controls — No Event Bubbling Conflicts) */}
-      <div className="flex-1 overflow-y-auto p-1.5 flex flex-col gap-1 min-h-0">
+      <div className="flex-1 overflow-y-auto p-2 flex flex-col gap-1 min-h-0">
         {reversedLayers.map(({ layer }) => {
           const isActive = layer.id === activeLayerId;
           return (
             <div
               key={layer.id}
-              className={`flex items-center gap-1 rounded px-1.5 py-1 text-xs border transition-colors ${
+              className={`flex items-center gap-1 rounded px-1.5 py-1 text-xs border transition-colors duration-100 ${
                 isActive
-                  ? 'bg-[#2c221d] border-[#c4511a] text-white'
-                  : 'bg-[#1e212b] border-[#272a36]/80 text-[#c5cae0] hover:bg-[#252836]'
-              } ${!layer.visible ? 'opacity-60' : ''}`}
+                  ? 'bg-pf-copper-tint border-pf-copper text-pf-text'
+                  : 'bg-pf-elevated/60 border-pf-border text-pf-muted hover:bg-pf-elevated hover:text-pf-text'
+              } ${!layer.visible ? 'opacity-55' : ''}`}
             >
               <button
                 type="button"
@@ -167,8 +167,12 @@ export const LayerPanel: React.FC = () => {
                 aria-pressed={layer.visible}
                 aria-label={layer.visible ? `Hide ${layer.name}` : `Show ${layer.name}`}
                 title={layer.visible ? 'Hide Layer' : 'Show Layer'}
-                className={`shrink-0 p-1 rounded hover:bg-black/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c4511a] ${
-                  layer.visible ? 'text-[#dfe3f5]' : 'text-[#848aa6]'
+                className={`shrink-0 p-1 rounded-[3px] hover:bg-black/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pf-copper ${
+                  layer.visible
+                    ? isActive
+                      ? 'text-pf-copper-hi'
+                      : 'text-pf-text'
+                    : 'text-pf-subtle'
                 }`}
               >
                 {layer.visible ? <Eye size={13} /> : <EyeOff size={13} />}
@@ -188,8 +192,8 @@ export const LayerPanel: React.FC = () => {
                 aria-pressed={layer.locked}
                 aria-label={layer.locked ? `Unlock ${layer.name}` : `Lock ${layer.name}`}
                 title={layer.locked ? 'Unlock Layer' : 'Lock Layer'}
-                className={`shrink-0 p-1 rounded hover:bg-black/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c4511a] ${
-                  layer.locked ? 'text-[#fcc419]' : 'text-[#848aa6] hover:text-[#dfe3f5]'
+                className={`shrink-0 p-1 rounded-[3px] hover:bg-black/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pf-copper ${
+                  layer.locked ? 'text-pf-warning' : 'text-pf-subtle hover:text-pf-text'
                 }`}
               >
                 {layer.locked ? <Lock size={12} /> : <Unlock size={12} />}
@@ -206,7 +210,7 @@ export const LayerPanel: React.FC = () => {
                     if (e.key === 'Enter') commitRename(layer.id);
                     if (e.key === 'Escape') setEditingId(null);
                   }}
-                  className="flex-1 min-w-0 rounded bg-[#14161d] px-1.5 py-0.5 text-xs text-white border border-[#c4511a] focus:outline-none"
+                  className="flex-1 min-w-0 rounded bg-pf-well px-1.5 py-0.5 text-xs text-pf-text border border-pf-copper focus:outline-none"
                 />
               ) : (
                 <button
@@ -218,23 +222,23 @@ export const LayerPanel: React.FC = () => {
                   }}
                   aria-current={isActive ? 'true' : undefined}
                   title="Click to select layer · Double-click to rename"
-                  className="flex-1 min-w-0 flex items-center justify-between gap-1 text-left px-1 py-0.5 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c4511a]"
+                  className="flex-1 min-w-0 flex items-center justify-between gap-1 text-left px-1 py-0.5 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pf-copper"
                 >
-                  <span className={`truncate ${!layer.visible ? 'line-through' : ''}`}>
+                  <span className={`truncate font-medium ${!layer.visible ? 'line-through' : ''}`}>
                     {layer.name}
                   </span>
                   <span className="shrink-0 flex items-center gap-1">
                     {!layer.visible && (
-                      <span className="rounded bg-[#2d3140] px-1 text-[9px] text-[#aeb4cd]">
+                      <span className="rounded bg-pf-bar px-1 text-[9px] text-pf-muted">
                         Off
                       </span>
                     )}
                     {layer.locked && (
-                      <span className="rounded bg-[#3a3019] px-1 text-[9px] text-[#ffd43b]">
+                      <span className="rounded bg-pf-warning/15 px-1 text-[9px] text-pf-warning">
                         Lock
                       </span>
                     )}
-                    <span className="text-[10px] font-mono text-[#9ca3bc]">
+                    <span className="text-[10px] font-mono tabular-nums text-pf-muted">
                       {Math.round(layer.opacity * 100)}%
                     </span>
                   </span>

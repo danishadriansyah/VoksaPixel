@@ -7,6 +7,7 @@ export const FloatingPreview: React.FC = () => {
   const project = useEditorStore((s) => s.project);
   const activeFrameIndex = useEditorStore((s) => s.activeFrameIndex);
   const strokePreview = useEditorStore((s) => s.strokePreview);
+  const floatingSelection = useEditorStore((s) => s.floatingSelection);
   const isPlaying = useEditorStore((s) => s.isPlaying);
   const togglePlaying = useEditorStore((s) => s.togglePlaying);
   const fps = useEditorStore((s) => s.fps);
@@ -22,8 +23,15 @@ export const FloatingPreview: React.FC = () => {
     const canvas = canvasRef.current;
     if (!canvas) return;
 
-    renderCompositeFrame(project, activeFrameIndex, canvas, strokePreview, 'mini_preview');
-  }, [project, activeFrameIndex, strokePreview, collapsed]);
+    renderCompositeFrame(
+      project,
+      activeFrameIndex,
+      canvas,
+      strokePreview,
+      'mini_preview',
+      floatingSelection
+    );
+  }, [project, activeFrameIndex, strokePreview, floatingSelection, collapsed]);
 
   useEffect(() => {
     const onPointerMove = (e: PointerEvent) => {
@@ -63,7 +71,7 @@ export const FloatingPreview: React.FC = () => {
 
   return (
     <div
-      className="absolute z-20 rounded-md border border-[#383c4a] bg-[#1b1d25] select-none"
+      className="absolute z-20 rounded-md border border-pf-border bg-pf-bar shadow-2xl overflow-hidden select-none"
       style={
         pos
           ? { left: pos.x, top: pos.y }
@@ -82,15 +90,11 @@ export const FloatingPreview: React.FC = () => {
             origY: rect.top - parentRect.top,
           };
         }}
-        className="flex items-center justify-between gap-3 border-b border-[#2a2d3a] px-2.5 py-1.5 cursor-move"
+        className="flex items-center justify-between gap-3 border-b border-pf-border bg-pf-elevated/80 px-2.5 py-1.5 cursor-move"
       >
         <div className="flex items-center gap-1.5">
-          <span className="h-1.5 w-1.5 rounded-full bg-[#c4511a]" />
-          <span className="text-[11px] font-semibold tracking-wide text-[#dfe3f5] uppercase">
+          <span className="text-[10px] font-semibold tracking-wider text-pf-muted uppercase">
             Preview
-          </span>
-          <span className="text-[10px] text-[#9ca3bc] font-mono">
-            {activeFrameIndex + 1}/{project.frames.length}
           </span>
         </div>
 
@@ -98,58 +102,67 @@ export const FloatingPreview: React.FC = () => {
           className="flex items-center gap-1"
           onPointerDown={(e) => e.stopPropagation()}
         >
+          <span className="text-[10px] text-pf-text font-mono tabular-nums mr-0.5">
+            {activeFrameIndex + 1}/{project.frames.length}
+          </span>
           <button
             type="button"
             onClick={togglePlaying}
             title={isPlaying ? 'Pause Preview' : `Play (${fps} FPS)`}
             aria-label={isPlaying ? 'Pause Preview' : 'Play Preview'}
-            className="rounded p-1 text-[#aeb4cd] hover:bg-[#2a2e3c] hover:text-white transition-colors"
+            className={`rounded-[3px] p-1 transition-colors duration-100 ${
+              isPlaying
+                ? 'bg-pf-danger text-pf-well'
+                : 'bg-pf-copper text-pf-copper-ink hover:bg-pf-copper-hi'
+            }`}
           >
-            {isPlaying ? <Pause size={12} /> : <Play size={12} />}
+            {isPlaying ? <Pause size={11} /> : <Play size={11} />}
           </button>
           <button
             type="button"
             onClick={() => setCollapsed((v) => !v)}
             title={collapsed ? 'Expand Preview' : 'Minimize Preview'}
             aria-label={collapsed ? 'Expand Preview' : 'Minimize Preview'}
-            className="rounded p-1 text-[#aeb4cd] hover:bg-[#2a2e3c] hover:text-white transition-colors"
+            className="rounded-[3px] p-1 text-pf-muted hover:bg-pf-hover hover:text-pf-text transition-colors duration-100"
           >
-            {collapsed ? <Maximize2 size={12} /> : <Minimize2 size={12} />}
+            {collapsed ? <Maximize2 size={11} /> : <Minimize2 size={11} />}
           </button>
         </div>
       </div>
 
       {!collapsed && (
-        <div className="p-2.5 flex flex-col items-center gap-2">
-          <div
-            className="checker-bg border border-[#2f3344] flex items-center justify-center overflow-hidden rounded-sm"
-            style={{
-              width: Math.max(104, renderedW + 8),
-              height: Math.max(92, renderedH + 8),
-            }}
-          >
-            <canvas
-              ref={canvasRef}
-              width={project.width}
-              height={project.height}
-              className="pixelated-canvas block"
+        <div className="flex flex-col">
+          <div className="p-2 flex items-center justify-center bg-pf-well/70">
+            <div
+              className="checker-bg border border-pf-border flex items-center justify-center overflow-hidden rounded-[3px]"
               style={{
-                width: renderedW,
-                height: renderedH,
+                width: Math.max(112, renderedW + 8),
+                height: Math.max(96, renderedH + 8),
               }}
-            />
+            >
+              <canvas
+                ref={canvasRef}
+                width={project.width}
+                height={project.height}
+                className="pixelated-canvas block"
+                style={{
+                  width: renderedW,
+                  height: renderedH,
+                }}
+              />
+            </div>
           </div>
 
-          <div className="flex items-center justify-between w-full gap-1">
+          <div className="flex items-center justify-between gap-1 border-t border-pf-border bg-pf-panel px-1.5 py-1">
             {(['fit', 1, 2, 4] as const).map((mode) => (
               <button
                 key={String(mode)}
                 type="button"
                 onClick={() => setScaleMode(mode)}
-                className={`flex-1 rounded px-1.5 py-0.5 text-[10px] font-mono transition-colors ${
+                className={`flex-1 rounded-[3px] px-1.5 py-0.5 text-[10px] font-mono tabular-nums transition-colors duration-100 ${
                   scaleMode === mode
-                    ? 'bg-[#c4511a] text-white font-semibold'
-                    : 'bg-[#252834] text-[#9ca3bc] hover:bg-[#2e3242] hover:text-white'
+                    ? 'bg-pf-copper text-pf-copper-ink font-bold'
+                    : 'text-pf-muted hover:bg-pf-elevated hover:text-pf-text'
                 }`}
               >
                 {mode === 'fit' ? 'Fit' : `${mode}x`}

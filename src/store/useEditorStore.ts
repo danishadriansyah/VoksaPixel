@@ -1,14 +1,25 @@
 import { create } from 'zustand';
 import { ENDESGA_32, PALETTE_PRESETS } from '../data/palettes';
 import { applyCommands, createProject, generateId } from '../engine/commandDispatcher';
-import { normalizeColor } from '../engine/pixelMath';
+import {
+  extractPixelBuffer,
+  flipPixelBuffer,
+  normalizeColor,
+  rotatePixelBuffer90,
+  scalePixelBufferNearest,
+} from '../engine/pixelMath';
 import type { StrokePreview } from '../engine/renderer';
 import type {
   CanvasCommand,
   EngineExportConfig,
+  FloatingSelection,
   GridPoint,
   PalettePreset,
+  PixelBuffer,
+  PixelPoint,
   Project,
+  SelectionRect,
+  SymmetryConfig,
   ToolType,
 } from '../types/editor';
 
@@ -54,6 +65,10 @@ interface EditorState {
   activeTagLoopId: string | null;
   hoverPixel: GridPoint | null;
   strokePreview: StrokePreview | null;
+  selection: SelectionRect | null;
+  floatingSelection: FloatingSelection | null;
+  clipboard: PixelBuffer | null;
+  symmetry: SymmetryConfig;
   toastMessage: string | null;
   showStartupModal: boolean;
   showResizeModal: boolean;
@@ -99,6 +114,27 @@ interface EditorState {
   setPlaying: (playing: boolean) => void;
   togglePlaying: () => void;
   setFps: (fps: number) => void;
+
+  // Selection, Transform & Symmetry Actions (Illustrator/CorelDRAW-style)
+  setSelection: (rect: SelectionRect | null) => void;
+  selectAll: () => void;
+  liftSelection: () => boolean;
+  updateFloatingSelection: (
+    patch: Partial<Pick<FloatingSelection, 'x' | 'y' | 'width' | 'height'>>
+  ) => void;
+  nudgeSelection: (dx: number, dy: number) => void;
+  transformSelection: (op: 'flipH' | 'flipV' | 'rotateCW' | 'rotateCCW') => void;
+  alignSelection: (
+    edge: 'left' | 'centerX' | 'right' | 'top' | 'centerY' | 'bottom' | 'centerBoth'
+  ) => void;
+  commitFloatingSelection: (keepSelection?: boolean) => boolean;
+  cancelFloatingSelection: () => void;
+  clearSelectionPixels: () => void;
+  copySelection: () => boolean;
+  cutSelection: () => boolean;
+  pasteClipboard: () => boolean;
+  duplicateSelection: () => boolean;
+  toggleSymmetry: (axis: 'horizontal' | 'vertical') => void;
 
   // Transient UI Actions
   setActiveTagLoopId: (tagId: string | null) => void;
@@ -257,6 +293,10 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   activeTagLoopId: null,
   hoverPixel: null,
   strokePreview: null,
+  selection: null,
+  floatingSelection: null,
+  clipboard: null,
+  symmetry: { horizontal: false, vertical: false },
   toastMessage: null,
   showStartupModal: !savedProject,
   showResizeModal: false,
@@ -340,6 +380,9 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   },
 
   undo: () => {
+    if (get().floatingSelection) {
+      get().commitFloatingSelection(false);
+    }
     const state = get();
     if (state.past.length === 0) return;
 
@@ -389,6 +432,9 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   },
 
   redo: () => {
+    if (get().floatingSelection) {
+      get().commitFloatingSelection(false);
+    }
     const state = get();
     if (state.future.length === 0) return;
 
@@ -451,6 +497,8 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       paletteColors: nextProject.palette.slice(),
       isPlaying: false,
       strokePreview: null,
+      selection: null,
+      floatingSelection: null,
       hoverPixel: null,
       showStartupModal: false,
       viewportFitNonce: s.viewportFitNonce + 1,
@@ -478,6 +526,8 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       palettePresetId: matchPalettePresetId(normalized.palette, s.customPalettes),
       isPlaying: false,
       strokePreview: null,
+      selection: null,
+      floatingSelection: null,
       hoverPixel: null,
       showStartupModal: false,
       viewportFitNonce: s.viewportFitNonce + 1,
@@ -492,7 +542,12 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     });
   },
 
-  setActiveTool: (tool) => set({ activeTool: tool, strokePreview: null }),
+  setActiveTool: (tool) => {
+    if (tool !== 'select' && get().floatingSelection) {
+      get().commitFloatingSelection(false);
+    }
+    set({ activeTool: tool, strokePreview: null });
+  },
 
   setActiveColor: (color) => {
     const norm = normalizeColor(color);
@@ -512,21 +567,29 @@ export const useEditorStore = create<EditorState>((set, get) => ({
 
   setRectangleFilled: (filled) => set({ rectangleFilled: filled }),
 
-  setActiveLayerId: (layerId) =>
+  setActiveLayerId: (layerId) => {
+    if (get().floatingSelection && get().activeLayerId !== layerId) {
+      get().commitFloatingSelection(false);
+    }
     set((s) =>
       s.project.layers.some((l) => l.id === layerId)
         ? { activeLayerId: layerId, strokePreview: null }
         : s
-    ),
+    );
+  },
 
-  setActiveFrameIndex: (frameIndex) =>
+  setActiveFrameIndex: (frameIndex) => {
+    if (get().floatingSelection && get().activeFrameIndex !== frameIndex) {
+      get().commitFloatingSelection(false);
+    }
     set((s) => ({
       activeFrameIndex: Math.max(
         0,
         Math.min(s.project.frames.length - 1, frameIndex)
       ),
       strokePreview: null,
-    })),
+    }));
+  },
 
   applyPalettePreset: (presetId) => {
     const state = get();
@@ -655,12 +718,440 @@ export const useEditorStore = create<EditorState>((set, get) => ({
 
   toggleOnionSkin: () => set((s) => ({ onionSkin: !s.onionSkin })),
 
-  setPlaying: (playing) => set({ isPlaying: playing }),
+  setPlaying: (playing) => {
+    if (playing && get().floatingSelection) {
+      get().commitFloatingSelection(false);
+    }
+    set({ isPlaying: playing });
+  },
 
-  togglePlaying: () => set((s) => ({ isPlaying: !s.isPlaying })),
+  togglePlaying: () => {
+    if (!get().isPlaying && get().floatingSelection) {
+      get().commitFloatingSelection(false);
+    }
+    set((s) => ({ isPlaying: !s.isPlaying }));
+  },
 
   setFps: (fps) =>
     set({ fps: Math.max(1, Math.min(24, Math.round(fps))) }),
+
+  setSelection: (rect) => {
+    if (get().floatingSelection) {
+      get().commitFloatingSelection(false);
+    }
+    if (!rect || rect.width <= 0 || rect.height <= 0) {
+      set({ selection: null });
+      return;
+    }
+    const { width, height } = get().project;
+    const x1 = Math.max(0, Math.min(width, Math.trunc(rect.x)));
+    const y1 = Math.max(0, Math.min(height, Math.trunc(rect.y)));
+    const x2 = Math.max(0, Math.min(width, Math.trunc(rect.x + rect.width)));
+    const y2 = Math.max(0, Math.min(height, Math.trunc(rect.y + rect.height)));
+    if (x2 <= x1 || y2 <= y1) {
+      set({ selection: null });
+      return;
+    }
+    set({
+      selection: { x: x1, y: y1, width: x2 - x1, height: y2 - y1 },
+    });
+  },
+
+  selectAll: () => {
+    if (get().floatingSelection) {
+      get().commitFloatingSelection(false);
+    }
+    const { width, height } = get().project;
+    set({
+      activeTool: 'select',
+      selection: { x: 0, y: 0, width, height },
+    });
+  },
+
+  liftSelection: () => {
+    const state = get();
+    if (state.floatingSelection) return true;
+    const sel = state.selection;
+    if (!sel || sel.width <= 0 || sel.height <= 0) return false;
+
+    const layer = state.project.layers.find((l) => l.id === state.activeLayerId);
+    if (!layer) return false;
+    if (layer.locked) {
+      state.showToast(`"${layer.name}" is locked — unlock to transform selection`);
+      return false;
+    }
+    if (!layer.visible) {
+      state.showToast(`"${layer.name}" is hidden — toggle Eye icon to transform`);
+      return false;
+    }
+    const cel = layer.frames[state.activeFrameIndex]?.cel;
+    if (!cel) return false;
+
+    const extracted = extractPixelBuffer(cel, sel);
+    const hasPixels = extracted.pixels.some((p) => p !== null);
+    if (!hasPixels) {
+      state.showToast('Selected region is empty on active layer');
+      return false;
+    }
+
+    set({
+      floatingSelection: {
+        layerId: layer.id,
+        frameIndex: state.activeFrameIndex,
+        originRect: { ...sel },
+        srcWidth: extracted.width,
+        srcHeight: extracted.height,
+        srcPixels: extracted.pixels,
+        x: sel.x,
+        y: sel.y,
+        width: extracted.width,
+        height: extracted.height,
+      },
+    });
+    return true;
+  },
+
+  updateFloatingSelection: (patch) => {
+    const state = get();
+    if (!state.floatingSelection) {
+      if (!state.liftSelection()) return;
+    }
+    const cur = get().floatingSelection;
+    if (!cur) return;
+    const nextW =
+      patch.width !== undefined ? Math.max(1, Math.min(512, Math.round(patch.width))) : cur.width;
+    const nextH =
+      patch.height !== undefined ? Math.max(1, Math.min(512, Math.round(patch.height))) : cur.height;
+    const nextX = patch.x !== undefined ? Math.round(patch.x) : cur.x;
+    const nextY = patch.y !== undefined ? Math.round(patch.y) : cur.y;
+    set({
+      floatingSelection: { ...cur, x: nextX, y: nextY, width: nextW, height: nextH },
+      selection: { x: nextX, y: nextY, width: nextW, height: nextH },
+    });
+  },
+
+  nudgeSelection: (dx, dy) => {
+    const state = get();
+    if (!state.floatingSelection && !state.selection) return;
+    if (!state.floatingSelection) {
+      if (!state.liftSelection()) return;
+    }
+    const cur = get().floatingSelection;
+    if (!cur) return;
+    get().updateFloatingSelection({ x: cur.x + dx, y: cur.y + dy });
+  },
+
+  transformSelection: (op) => {
+    const state = get();
+    if (!state.floatingSelection) {
+      if (!state.liftSelection()) return;
+    }
+    const cur = get().floatingSelection;
+    if (!cur) return;
+
+    if (op === 'flipH' || op === 'flipV') {
+      const flipped = flipPixelBuffer(
+        cur.srcPixels,
+        cur.srcWidth,
+        cur.srcHeight,
+        op === 'flipH' ? 'horizontal' : 'vertical'
+      );
+      set({
+        floatingSelection: { ...cur, srcPixels: flipped },
+      });
+      return;
+    }
+
+    const rotated = rotatePixelBuffer90(
+      cur.srcPixels,
+      cur.srcWidth,
+      cur.srcHeight,
+      op === 'rotateCW' ? 'cw' : 'ccw'
+    );
+    const centerX = cur.x + cur.width / 2;
+    const centerY = cur.y + cur.height / 2;
+    const nextW = cur.height;
+    const nextH = cur.width;
+    const nextX = Math.round(centerX - nextW / 2);
+    const nextY = Math.round(centerY - nextH / 2);
+
+    set({
+      floatingSelection: {
+        ...cur,
+        srcWidth: rotated.width,
+        srcHeight: rotated.height,
+        srcPixels: rotated.pixels,
+        x: nextX,
+        y: nextY,
+        width: nextW,
+        height: nextH,
+      },
+      selection: { x: nextX, y: nextY, width: nextW, height: nextH },
+    });
+  },
+
+  alignSelection: (edge) => {
+    const state = get();
+    if (!state.floatingSelection) {
+      if (!state.liftSelection()) return;
+    }
+    const cur = get().floatingSelection;
+    if (!cur) return;
+    const { width: canvasW, height: canvasH } = get().project;
+    let nextX = cur.x;
+    let nextY = cur.y;
+
+    if (edge === 'left') nextX = 0;
+    else if (edge === 'centerX') nextX = Math.round((canvasW - cur.width) / 2);
+    else if (edge === 'right') nextX = canvasW - cur.width;
+    else if (edge === 'top') nextY = 0;
+    else if (edge === 'centerY') nextY = Math.round((canvasH - cur.height) / 2);
+    else if (edge === 'bottom') nextY = canvasH - cur.height;
+    else if (edge === 'centerBoth') {
+      nextX = Math.round((canvasW - cur.width) / 2);
+      nextY = Math.round((canvasH - cur.height) / 2);
+    }
+
+    get().updateFloatingSelection({ x: nextX, y: nextY });
+  },
+
+  commitFloatingSelection: (keepSelection = true) => {
+    const state = get();
+    const fl = state.floatingSelection;
+    if (!fl) return false;
+
+    const { width: projW, height: projH } = state.project;
+    const pixelMap = new Map<string, PixelPoint>();
+
+    if (fl.originRect) {
+      const { x: ox, y: oy, width: ow, height: oh } = fl.originRect;
+      for (let py = oy; py < oy + oh; py++) {
+        if (py < 0 || py >= projH) continue;
+        for (let px = ox; px < ox + ow; px++) {
+          if (px < 0 || px >= projW) continue;
+          pixelMap.set(`${px},${py}`, { x: px, y: py, color: null });
+        }
+      }
+    }
+
+    const scaled = scalePixelBufferNearest(
+      fl.srcPixels,
+      fl.srcWidth,
+      fl.srcHeight,
+      fl.width,
+      fl.height
+    );
+    const fx = Math.trunc(fl.x);
+    const fy = Math.trunc(fl.y);
+    const fw = Math.trunc(fl.width);
+    const fh = Math.trunc(fl.height);
+
+    for (let py = 0; py < fh; py++) {
+      const dy = fy + py;
+      if (dy < 0 || dy >= projH) continue;
+      for (let px = 0; px < fw; px++) {
+        const dx = fx + px;
+        if (dx < 0 || dx >= projW) continue;
+        const c = scaled[py * fw + px];
+        if (c !== null) {
+          pixelMap.set(`${dx},${dy}`, { x: dx, y: dy, color: c });
+        }
+      }
+    }
+
+    const pixels = Array.from(pixelMap.values());
+    set({
+      floatingSelection: null,
+      selection: keepSelection
+        ? {
+            x: Math.max(0, Math.min(projW - 1, fx)),
+            y: Math.max(0, Math.min(projH - 1, fy)),
+            width: Math.max(1, Math.min(projW - Math.max(0, fx), fw)),
+            height: Math.max(1, Math.min(projH - Math.max(0, fy), fh)),
+          }
+        : null,
+    });
+
+    if (pixels.length === 0) return false;
+    return get().executeCommands([
+      {
+        type: 'DRAW_PIXELS',
+        layerId: fl.layerId,
+        frameIndex: fl.frameIndex,
+        pixels,
+      },
+    ]);
+  },
+
+  cancelFloatingSelection: () => {
+    const fl = get().floatingSelection;
+    if (!fl) {
+      set({ selection: null });
+      return;
+    }
+    set({
+      floatingSelection: null,
+      selection: fl.originRect ? { ...fl.originRect } : null,
+    });
+  },
+
+  clearSelectionPixels: () => {
+    const state = get();
+    const fl = state.floatingSelection;
+    if (fl) {
+      set({ floatingSelection: null, selection: null });
+      if (fl.originRect) {
+        get().executeCommands([
+          {
+            type: 'DRAW_RECT',
+            layerId: fl.layerId,
+            frameIndex: fl.frameIndex,
+            x: fl.originRect.x,
+            y: fl.originRect.y,
+            width: fl.originRect.width,
+            height: fl.originRect.height,
+            color: null,
+            filled: true,
+          },
+        ]);
+      }
+      return;
+    }
+
+    const sel = state.selection;
+    if (!sel) return;
+    const layer = state.project.layers.find((l) => l.id === state.activeLayerId);
+    if (!layer) return;
+    if (layer.locked) {
+      state.showToast(`"${layer.name}" is locked — unlock to delete`);
+      return;
+    }
+    if (!layer.visible) {
+      state.showToast(`"${layer.name}" is hidden — toggle Eye icon to edit`);
+      return;
+    }
+    get().executeCommands([
+      {
+        type: 'DRAW_RECT',
+        layerId: layer.id,
+        frameIndex: state.activeFrameIndex,
+        x: sel.x,
+        y: sel.y,
+        width: sel.width,
+        height: sel.height,
+        color: null,
+        filled: true,
+      },
+    ]);
+  },
+
+  copySelection: () => {
+    const state = get();
+    if (state.floatingSelection) {
+      const fl = state.floatingSelection;
+      const scaled = scalePixelBufferNearest(
+        fl.srcPixels,
+        fl.srcWidth,
+        fl.srcHeight,
+        fl.width,
+        fl.height
+      );
+      set({ clipboard: { width: fl.width, height: fl.height, pixels: scaled } });
+      state.showToast(`Copied ${fl.width}×${fl.height} region`);
+      return true;
+    }
+    const sel = state.selection;
+    if (!sel) return false;
+    const layer = state.project.layers.find((l) => l.id === state.activeLayerId);
+    const cel = layer?.frames[state.activeFrameIndex]?.cel;
+    if (!cel) return false;
+    const extracted = extractPixelBuffer(cel, sel);
+    set({ clipboard: extracted });
+    state.showToast(`Copied ${extracted.width}×${extracted.height} region`);
+    return true;
+  },
+
+  cutSelection: () => {
+    const ok = get().copySelection();
+    if (!ok) return false;
+    get().clearSelectionPixels();
+    return true;
+  },
+
+  pasteClipboard: () => {
+    const state = get();
+    const clip = state.clipboard;
+    if (!clip) return false;
+    if (state.floatingSelection) {
+      state.commitFloatingSelection(false);
+    }
+    const nextState = get();
+    const layer = nextState.project.layers.find((l) => l.id === nextState.activeLayerId);
+    if (!layer || layer.locked || !layer.visible) {
+      nextState.showToast('Active layer is locked or hidden — cannot paste');
+      return false;
+    }
+    const x = Math.max(0, Math.round((nextState.project.width - clip.width) / 2));
+    const y = Math.max(0, Math.round((nextState.project.height - clip.height) / 2));
+    set({
+      activeTool: 'select',
+      selection: { x, y, width: clip.width, height: clip.height },
+      floatingSelection: {
+        layerId: layer.id,
+        frameIndex: nextState.activeFrameIndex,
+        originRect: null,
+        srcWidth: clip.width,
+        srcHeight: clip.height,
+        srcPixels: clip.pixels.slice(),
+        x,
+        y,
+        width: clip.width,
+        height: clip.height,
+      },
+    });
+    return true;
+  },
+
+  duplicateSelection: () => {
+    const state = get();
+    const sel = state.floatingSelection ?? state.selection;
+    if (!sel) return false;
+    if (!state.copySelection()) return false;
+    if (get().floatingSelection) {
+      get().commitFloatingSelection(false);
+    }
+    const next = get();
+    const clip = next.clipboard;
+    const layer = next.project.layers.find((l) => l.id === next.activeLayerId);
+    if (!clip || !layer || layer.locked || !layer.visible) return false;
+    const ox = Math.min(Math.max(0, next.project.width - 1), sel.x + 2);
+    const oy = Math.min(Math.max(0, next.project.height - 1), sel.y + 2);
+    set({
+      activeTool: 'select',
+      selection: { x: ox, y: oy, width: clip.width, height: clip.height },
+      floatingSelection: {
+        layerId: layer.id,
+        frameIndex: next.activeFrameIndex,
+        originRect: null,
+        srcWidth: clip.width,
+        srcHeight: clip.height,
+        srcPixels: clip.pixels.slice(),
+        x: ox,
+        y: oy,
+        width: clip.width,
+        height: clip.height,
+      },
+    });
+    return true;
+  },
+
+  toggleSymmetry: (axis) =>
+    set((s) => ({
+      symmetry: {
+        ...s.symmetry,
+        [axis]: !s.symmetry[axis],
+      },
+    })),
 
   setActiveTagLoopId: (tagId) => set({ activeTagLoopId: tagId }),
 

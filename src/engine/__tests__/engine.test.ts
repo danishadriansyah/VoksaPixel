@@ -12,7 +12,20 @@ import {
   maskUrlSecrets,
   resolveEffectiveModel,
 } from '../../types/ai';
-import { bresenhamLine, computeFloodFillIndices, hexToHsl, hslToHex, rectanglePixels } from '../pixelMath';
+import {
+  bresenhamLine,
+  computeFloodFillIndices,
+  constrainLine45End,
+  constrainSquareEnd,
+  ellipsePixels,
+  expandSymmetricPixels,
+  flipPixelBuffer,
+  hexToHsl,
+  hslToHex,
+  rectanglePixels,
+  rotatePixelBuffer90,
+  scalePixelBufferNearest,
+} from '../pixelMath';
 import {
   getDefaultSandboxScaleOption,
   getEnabledFramesInRange,
@@ -700,5 +713,80 @@ describe('rectangular canvas, resize, palettes & frame mute upgrades', () => {
     // Local dual-port bridge remains unchanged without token
     expect(buildMcpWebSocketUrl('ws://localhost:8765', '', 'default')).toBe('ws://localhost:8765/');
     expect(buildMcpHttpEndpointUrl('ws://localhost:8765', '', 'default')).toBeNull();
+  });
+
+  it('supports ellipse, Shift constraints, symmetry mirroring, and nearest-neighbor transform ops', () => {
+    const filledCircle = ellipsePixels(0, 0, 4, 4, true);
+    expect(filledCircle).toContainEqual({ x: 2, y: 2 });
+    const outlineCircle = ellipsePixels(0, 0, 4, 4, false);
+    expect(outlineCircle).not.toContainEqual({ x: 2, y: 2 });
+
+    expect(constrainSquareEnd(2, 2, 7, 4)).toEqual({ x: 7, y: 7 });
+    expect(constrainLine45End(0, 0, 10, 9)).toEqual({ x: 10, y: 10 });
+
+    const mirrored = expandSymmetricPixels(
+      [{ x: 1, y: 1, color: '#ff004d' }],
+      8,
+      8,
+      { horizontal: true, vertical: true }
+    );
+    expect(mirrored).toHaveLength(4);
+    expect(mirrored).toContainEqual({ x: 6, y: 6, color: '#ff004d' });
+
+    // Nearest-neighbor scale 2x2 -> 4x4 preserves sharp quadrants
+    const src = ['#111111', '#222222', '#333333', '#444444'];
+    const scaled = scalePixelBufferNearest(src, 2, 2, 4, 4);
+    expect(scaled[0]).toBe('#111111');
+    expect(scaled[3]).toBe('#222222');
+    expect(scaled[12]).toBe('#333333');
+    expect(scaled[15]).toBe('#444444');
+
+    const flipped = flipPixelBuffer(src, 2, 2, 'horizontal');
+    expect(flipped).toEqual(['#222222', '#111111', '#444444', '#333333']);
+
+    const rot = rotatePixelBuffer90(['#aa0000', '#bb0000', '#cc0000', '#dd0000', '#ee0000', '#ff0000'], 3, 2, 'cw');
+    expect(rot.width).toBe(2);
+    expect(rot.height).toBe(3);
+    expect(rot.pixels[0]).toBe('#dd0000');
+  });
+
+  it('lifts, scales, aligns, commits, and undoes a selection transform in one step', () => {
+    const store = useEditorStore.getState();
+    store.createNewProject(8, 8, 'SelectTransform');
+    const layerId = useEditorStore.getState().activeLayerId;
+
+    useEditorStore.getState().executeCommands([
+      {
+        type: 'DRAW_RECT',
+        layerId,
+        frameIndex: 0,
+        x: 0,
+        y: 0,
+        width: 2,
+        height: 2,
+        color: '#e43b44',
+        filled: true,
+      },
+    ]);
+
+    // Select 2x2 top-left, scale to 4x4, center on canvas, and commit
+    useEditorStore.getState().setSelection({ x: 0, y: 0, width: 2, height: 2 });
+    useEditorStore.getState().updateFloatingSelection({ width: 4, height: 4 });
+    useEditorStore.getState().alignSelection('centerBoth');
+    expect(useEditorStore.getState().floatingSelection).toMatchObject({ x: 2, y: 2, width: 4, height: 4 });
+
+    const committed = useEditorStore.getState().commitFloatingSelection(true);
+    expect(committed).toBe(true);
+
+    const px = useEditorStore.getState().project.layers[0].frames[0].cel.pixels;
+    expect(px[0]).toBeNull(); // Original (0,0) cleared
+    expect(px[2 * 8 + 2]).toBe('#e43b44'); // Scaled & centered block present
+    expect(px[5 * 8 + 5]).toBe('#e43b44');
+
+    // Single Undo restores original 2x2 top-left block
+    useEditorStore.getState().undo();
+    const restored = useEditorStore.getState().project.layers[0].frames[0].cel.pixels;
+    expect(restored[0]).toBe('#e43b44');
+    expect(restored[5 * 8 + 5]).toBeNull();
   });
 });

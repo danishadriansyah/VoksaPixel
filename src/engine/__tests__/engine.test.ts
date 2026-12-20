@@ -3,6 +3,11 @@ import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
 import { applyCommands, createProject } from '../commandDispatcher';
 import { computeSpritesheetLayout, getEnabledFrameIndices } from '../exporters';
+import {
+  buildStableSyncAssetId,
+  buildVoksaEngineSyncPayloadFromDataUrl,
+  normalizeVoksaEngineUrl,
+} from '../voksaEngineSync';
 import { buildGeminiGeneratePayload, parseGeminiCommandsResponse } from '../geminiClient';
 import {
   buildMcpHttpEndpointUrl,
@@ -932,5 +937,35 @@ describe('AI Full Automation commands (26-command engine)', () => {
       'REPLACE_COLOR',
       'UPDATE_PROJECT_META',
     ]);
+  });
+
+  it('builds a Voksa Engine Live Sync payload matching the exact VOKSA_SPRITE_SYNC contract', () => {
+    let project = createProject(32, 32, 'Ember Knight');
+    project = applyCommands(project, [
+      { type: 'ADD_FRAME', afterIndex: 0 },
+      { type: 'CREATE_FRAME_TAG', name: 'idle', from: 0, to: 1, color: '#e07a42' },
+    ]).project;
+
+    const payload = buildVoksaEngineSyncPayloadFromDataUrl(
+      project,
+      8,
+      { scale: 1, columns: 2, padding: 1 },
+      'data:image/png;base64,TESTDATA'
+    );
+
+    expect(payload.type).toBe('VOKSA_SPRITE_SYNC');
+    expect(payload.assetId).toBe(buildStableSyncAssetId('Ember Knight'));
+    expect(payload.assetId).toBe('sync_ember_knight');
+    expect(payload.sheetWidth).toBe(67);
+    expect(payload.sheetHeight).toBe(34);
+    expect(payload.metadata.meta.tileWidth).toBe(32);
+    expect(payload.metadata.frames).toHaveLength(2);
+    expect(payload.metadata.tags).toEqual([{ name: 'idle', from: 0, to: 1 }]);
+    expect(normalizeVoksaEngineUrl('voksaengine.netlify.app')).toBe(
+      'http://voksaengine.netlify.app'
+    );
+    expect(normalizeVoksaEngineUrl('https://voksaengine.netlify.app')).toBe(
+      'https://voksaengine.netlify.app'
+    );
   });
 });

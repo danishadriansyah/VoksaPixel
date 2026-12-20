@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Download, Film, Image, Layers, Package, X } from 'lucide-react';
+import { Download, Film, Image, Layers, Package, Send, X } from 'lucide-react';
 import {
   computeSpritesheetLayout,
   downloadGameEngineZip,
@@ -12,6 +12,11 @@ import {
   triggerDownload,
   type ExportScale,
 } from '../engine/exporters';
+import {
+  getSavedVoksaEngineUrl,
+  sendProjectToVoksaEngine,
+  setSavedVoksaEngineUrl,
+} from '../engine/voksaEngineSync';
 import { renderCompositeFrame } from '../engine/renderer';
 import { useEditorStore } from '../store/useEditorStore';
 
@@ -31,7 +36,9 @@ export const ExportModal: React.FC = () => {
   const [scale, setScale] = useState<ExportScale>(4);
   const [transparentGif, setTransparentGif] = useState(true);
   const [bgColor, setBgColor] = useState('#18191e');
+  const [engineUrl, setEngineUrl] = useState(() => getSavedVoksaEngineUrl());
   const [exporting, setExporting] = useState(false);
+  const [sendingToEngine, setSendingToEngine] = useState(false);
 
   const previewCanvasRef = useRef<HTMLCanvasElement | null>(null);
 
@@ -104,6 +111,30 @@ export const ExportModal: React.FC = () => {
   const previewScale = Math.min(340 / previewBaseW, 118 / previewBaseH);
   const previewDrawW = Math.max(1, Math.round(previewBaseW * previewScale));
   const previewDrawH = Math.max(1, Math.round(previewBaseH * previewScale));
+
+  const handleSendLiveToEngine = async () => {
+    setSendingToEngine(true);
+    try {
+      const savedUrl = setSavedVoksaEngineUrl(engineUrl);
+      setEngineUrl(savedUrl);
+      const res = await sendProjectToVoksaEngine(
+        project,
+        fps,
+        engineExportConfig,
+        savedUrl
+      );
+      showToast(
+        res.confirmed
+          ? `Synced "${res.name}" to Voksa Engine!`
+          : `Sent "${res.name}" to ${res.targetUrl}`
+      );
+      setShowExportModal(false);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Live Sync failed');
+    } finally {
+      setSendingToEngine(false);
+    }
+  };
 
   const handleDownload = async () => {
     setExporting(true);
@@ -325,6 +356,23 @@ export const ExportModal: React.FC = () => {
                 </span>
               </div>
 
+              <div className="flex items-center justify-between gap-3 border-t border-[#2f3035] pt-2">
+                <div className="shrink-0">
+                  <div className="font-medium text-[#e3e2e8]">Voksa Engine URL</div>
+                  <div className="text-[10px] text-[#76767d]">
+                    Live Sync target (`localhost:5174` or deployed URL)
+                  </div>
+                </div>
+                <input
+                  type="text"
+                  value={engineUrl}
+                  onChange={(e) => setEngineUrl(e.target.value)}
+                  onBlur={() => setEngineUrl(setSavedVoksaEngineUrl(engineUrl))}
+                  placeholder="http://localhost:5174"
+                  className="w-52 rounded border border-[#2f3035] bg-[#0d0e13] px-2.5 py-1 font-mono text-[11px] text-[#5cd6ed] focus:border-[#5cd6ed] focus:outline-none"
+                />
+              </div>
+
               <pre className="max-h-24 overflow-auto rounded bg-[#0d0e13] p-2 text-[10px] font-mono text-[#b4b3bc] border border-[#2f3035]">
                 {JSON.stringify(
                   {
@@ -352,9 +400,20 @@ export const ExportModal: React.FC = () => {
               >
                 Cancel
               </button>
+              {format === 'engine' && (
+                <button
+                  type="button"
+                  disabled={sendingToEngine || exporting}
+                  onClick={() => void handleSendLiveToEngine()}
+                  className="flex items-center gap-1.5 rounded border border-[#5cd6ed]/60 bg-[#004e5a] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#006878] disabled:opacity-50 transition-colors"
+                >
+                  <Send size={13} />
+                  <span>{sendingToEngine ? 'Syncing...' : 'Send to Engine'}</span>
+                </button>
+              )}
               <button
                 type="button"
-                disabled={exporting}
+                disabled={exporting || sendingToEngine}
                 onClick={handleDownload}
                 className="flex items-center gap-1.5 rounded bg-[#e07a42] px-4 py-1.5 text-xs font-semibold text-[#1a0a00] hover:bg-[#ffb692] disabled:opacity-50 transition-colors"
               >

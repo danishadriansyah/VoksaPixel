@@ -6,6 +6,7 @@ import {
   Gamepad2,
   Maximize2,
   Save,
+  Send,
   Settings,
 } from 'lucide-react';
 import { AICopilotPanel } from './components/AICopilotPanel';
@@ -22,6 +23,7 @@ import { TimelinePanel } from './components/TimelinePanel';
 import { ToolPropertiesPanel } from './components/ToolPropertiesPanel';
 import { Toolbar } from './components/Toolbar';
 import { downloadGameEngineZip, sanitizeFilename, triggerDownload } from './engine/exporters';
+import { sendProjectToVoksaEngine } from './engine/voksaEngineSync';
 import { mcpBridge } from './engine/mcpBridge';
 import './engine/snapshot';
 import { useAIStore } from './store/useAIStore';
@@ -48,7 +50,30 @@ export function App() {
 
   const [editingTitle, setEditingTitle] = useState(false);
   const [titleDraft, setTitleDraft] = useState(project.name);
+  const [sendingToEngine, setSendingToEngine] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const handleSendToVoksaEngine = async () => {
+    if (sendingToEngine) return;
+    setSendingToEngine(true);
+    try {
+      const state = useEditorStore.getState();
+      const res = await sendProjectToVoksaEngine(
+        state.project,
+        state.fps,
+        state.engineExportConfig
+      );
+      showToast(
+        res.confirmed
+          ? `Synced "${res.name}" to Voksa Engine!`
+          : `Sent "${res.name}" to ${res.targetUrl} (keep Voksa Engine running)`
+      );
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Send to Engine failed');
+    } finally {
+      setSendingToEngine(false);
+    }
+  };
 
   useEffect(() => {
     setTitleDraft(project.name);
@@ -117,6 +142,26 @@ export function App() {
           .then((filename) => state.showToast(`Quick Exported ${filename}`))
           .catch((err) =>
             state.showToast(err instanceof Error ? err.message : 'Quick Export failed')
+          );
+        return;
+      }
+
+      if (ctrlOrMeta && e.shiftKey && key === 's') {
+        e.preventDefault();
+        void sendProjectToVoksaEngine(
+          state.project,
+          state.fps,
+          state.engineExportConfig
+        )
+          .then((res) =>
+            state.showToast(
+              res.confirmed
+                ? `Synced "${res.name}" to Voksa Engine!`
+                : `Sent "${res.name}" to ${res.targetUrl}`
+            )
+          )
+          .catch((err) =>
+            state.showToast(err instanceof Error ? err.message : 'Send to Engine failed')
           );
         return;
       }
@@ -464,6 +509,17 @@ export function App() {
           >
             <Gamepad2 size={13} />
             <span>Test Sandbox</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={sendingToEngine}
+            onClick={() => void handleSendToVoksaEngine()}
+            title="Push spritesheet + tags live to Voksa Engine (Ctrl+Shift+S)"
+            className="flex items-center gap-1.5 rounded border border-[#5cd6ed]/50 bg-[#004e5a]/60 px-2.5 py-1 text-xs font-medium text-[#5cd6ed] hover:bg-[#004e5a] hover:text-white disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5cd6ed] transition-colors duration-100"
+          >
+            <Send size={13} />
+            <span>{sendingToEngine ? 'Syncing...' : 'Send to Engine'}</span>
           </button>
 
           <button

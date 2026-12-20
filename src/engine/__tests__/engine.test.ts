@@ -961,11 +961,14 @@ describe('AI Full Automation commands (26-command engine)', () => {
     expect(payload.metadata.meta.tileWidth).toBe(32);
     expect(payload.metadata.frames).toHaveLength(2);
     expect(payload.metadata.tags).toEqual([{ name: 'idle', from: 0, to: 1 }]);
-    expect(normalizeVoksaEngineUrl('voksaengine.netlify.app')).toBe(
-      'http://voksaengine.netlify.app'
+    expect(normalizeVoksaEngineUrl('voksa-engine.netlify.app')).toBe(
+      'https://voksa-engine.netlify.app'
     );
-    expect(normalizeVoksaEngineUrl('https://voksaengine.netlify.app')).toBe(
-      'https://voksaengine.netlify.app'
+    expect(normalizeVoksaEngineUrl('localhost:5174')).toBe(
+      'http://localhost:5174'
+    );
+    expect(normalizeVoksaEngineUrl('https://voksa-engine.netlify.app')).toBe(
+      'https://voksa-engine.netlify.app'
     );
   });
 });

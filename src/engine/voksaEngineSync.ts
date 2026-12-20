@@ -8,7 +8,19 @@ import {
 
 export const VOKSA_SYNC_CHANNEL = 'voksa_ecosystem_sync';
 export const VOKSA_ENGINE_URL_STORAGE_KEY = 'voksa_pixel_engine_url';
-export const DEFAULT_VOKSA_ENGINE_URL = 'http://localhost:5174';
+export const DEFAULT_LOCAL_VOKSA_ENGINE_URL = 'http://localhost:5174';
+export const DEFAULT_PROD_VOKSA_ENGINE_URL = 'https://voksa-engine.netlify.app';
+
+export function getDefaultVoksaEngineUrl(): string {
+  if (typeof window !== 'undefined') {
+    const host = window.location.hostname;
+    if (host === 'localhost' || host === '127.0.0.1') {
+      return DEFAULT_LOCAL_VOKSA_ENGINE_URL;
+    }
+    return DEFAULT_PROD_VOKSA_ENGINE_URL;
+  }
+  return DEFAULT_LOCAL_VOKSA_ENGINE_URL;
+}
 
 export interface VoksaLiveSyncPayload {
   type: 'VOKSA_SPRITE_SYNC';
@@ -36,7 +48,7 @@ export function getSavedVoksaEngineUrl(): string {
   } catch {
     // Ignore storage restriction
   }
-  return DEFAULT_VOKSA_ENGINE_URL;
+  return getDefaultVoksaEngineUrl();
 }
 
 export function setSavedVoksaEngineUrl(url: string): string {
@@ -51,9 +63,12 @@ export function setSavedVoksaEngineUrl(url: string): string {
 
 export function normalizeVoksaEngineUrl(raw: string): string {
   const trimmed = raw.trim();
-  if (!trimmed) return DEFAULT_VOKSA_ENGINE_URL;
+  if (!trimmed) return getDefaultVoksaEngineUrl();
   if (/^https?:\/\//i.test(trimmed)) return trimmed;
-  return `http://${trimmed}`;
+  if (/^(localhost|127\.0\.0\.1)(:|\/|$)/i.test(trimmed)) {
+    return `http://${trimmed}`;
+  }
+  return `https://${trimmed}`;
 }
 
 export function buildStableSyncAssetId(projectName: string): string {

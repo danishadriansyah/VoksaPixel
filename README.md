@@ -209,7 +209,7 @@ Both services offer free tiers with **no credit card required** and **zero cold 
 1. Create a free account at [dash.cloudflare.com](https://dash.cloudflare.com/).
 2. Go to **Workers & Pages → Create application → From Git repository** and select the same repository.
 3. Configure the build settings:
-   - **Project name:** `pixelforge-mcp-bridge` (matches [cf-worker/wrangler.jsonc](cf-worker/wrangler.jsonc))
+   - **Project name:** `voksa-pixel-mcp-bridge` (matches [cf-worker/wrangler.jsonc](cf-worker/wrangler.jsonc))
    - **Build command:** *(leave empty)*
    - **Deploy command:** `npx wrangler deploy`
    - **Advanced settings → Path:** `/cf-worker`

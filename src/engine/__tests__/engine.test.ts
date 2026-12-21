@@ -696,21 +696,21 @@ describe('rectangular canvas, resize, palettes & frame mute upgrades', () => {
 
   it('normalizes Cloudflare Worker MCP URLs with token/session and masks secrets cleanly', () => {
     const wsUrl = buildMcpWebSocketUrl(
-      'https://pixelforge-mcp-bridge.demo.workers.dev',
+      'https://voksa-pixel-mcp-bridge.demo.workers.dev',
       'sec_12345',
       'my tab!'
     );
     expect(wsUrl).toBe(
-      'wss://pixelforge-mcp-bridge.demo.workers.dev/ws?token=sec_12345&session=mytab'
+      'wss://voksa-pixel-mcp-bridge.demo.workers.dev/ws?token=sec_12345&session=mytab'
     );
 
     const httpUrl = buildMcpHttpEndpointUrl(wsUrl, 'sec_12345', 'my tab!');
     expect(httpUrl).toBe(
-      'https://pixelforge-mcp-bridge.demo.workers.dev/mcp?token=sec_12345&session=mytab'
+      'https://voksa-pixel-mcp-bridge.demo.workers.dev/mcp?token=sec_12345&session=mytab'
     );
 
     expect(maskUrlSecrets(wsUrl)).toBe(
-      'wss://pixelforge-mcp-bridge.demo.workers.dev/ws?token=****&session=mytab'
+      'wss://voksa-pixel-mcp-bridge.demo.workers.dev/ws?token=****&session=mytab'
     );
     expect(maskUrlSecrets(wsUrl)).not.toContain('sec_12345');
     expect(maskUrlSecrets(wsUrl)).not.toContain('%E2%80%A2');

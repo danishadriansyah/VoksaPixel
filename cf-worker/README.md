@@ -15,7 +15,7 @@ A free-tier (\$0, no credit card, 0-second cold start) cloud bridge powered by *
 1. Push your fork/repo to GitHub.
 2. Open **Cloudflare Dashboard → Workers & Pages → Create application → From Git repository**.
 3. Select your repository and configure:
-   - **Project name:** `pixelforge-mcp-bridge`
+   - **Project name:** `voksa-pixel-mcp-bridge`
    - **Build command:** *(leave blank)*
    - **Deploy command:** `npx wrangler deploy`
    - **Advanced settings → Path:** `/cf-worker`

@@ -1,13 +1,13 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
-  "name": "pixelforge-mcp-bridge",
+  "name": "voksa-pixel-mcp-bridge",
   "main": "src/index.ts",
   "compatibility_date": "2026-04-07",
   "durable_objects": {
     "bindings": [
       {
-        "name": "PIXELFORGE_BRIDGE",
-        "class_name": "PixelForgeBridgeDO"
+        "name": "VOKSA_PIXEL_BRIDGE",
+        "class_name": "VoksaPixelBridgeDO"
       }
     ]
   },
@@ -15,7 +15,7 @@
     {
       "tag": "v1",
       "new_sqlite_classes": [
-        "PixelForgeBridgeDO"
+        "VoksaPixelBridgeDO"
       ]
     }
   ]

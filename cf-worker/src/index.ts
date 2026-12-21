@@ -10,7 +10,7 @@ import {
 } from './mcpProtocol';
 
 export interface Env {
-  PIXELFORGE_BRIDGE: DurableObjectNamespace<PixelForgeBridgeDO>;
+  VOKSA_PIXEL_BRIDGE: DurableObjectNamespace<VoksaPixelBridgeDO>;
   MCP_AUTH_TOKEN?: string;
 }
 
@@ -139,7 +139,7 @@ export default {
       const provided = extractRequestToken(request, url);
       if (expected && provided && constantTimeEquals(provided, expected)) {
         const sessionId = sanitizeSessionId(url.searchParams.get('session'));
-        const stub = env.PIXELFORGE_BRIDGE.get(env.PIXELFORGE_BRIDGE.idFromName(sessionId));
+        const stub = env.VOKSA_PIXEL_BRIDGE.get(env.VOKSA_PIXEL_BRIDGE.idFromName(sessionId));
         const res = await stub.fetch(new Request('https://do.internal/status', { method: 'GET' }));
         const data = (await res.json()) as Record<string, unknown>;
         return jsonResponse({
@@ -167,7 +167,7 @@ export default {
       }
 
       const sessionId = sanitizeSessionId(url.searchParams.get('session'));
-      const stub = env.PIXELFORGE_BRIDGE.get(env.PIXELFORGE_BRIDGE.idFromName(sessionId));
+      const stub = env.VOKSA_PIXEL_BRIDGE.get(env.VOKSA_PIXEL_BRIDGE.idFromName(sessionId));
       return stub.fetch(request);
     }
 
@@ -191,7 +191,7 @@ export default {
       }
 
       const sessionId = sanitizeSessionId(url.searchParams.get('session'));
-      const stub = env.PIXELFORGE_BRIDGE.get(env.PIXELFORGE_BRIDGE.idFromName(sessionId));
+      const stub = env.VOKSA_PIXEL_BRIDGE.get(env.VOKSA_PIXEL_BRIDGE.idFromName(sessionId));
       const doResponse = await stub.fetch(request);
       return withCors(doResponse);
     }
@@ -206,7 +206,7 @@ export default {
   },
 };
 
-export class PixelForgeBridgeDO extends DurableObject<Env> {
+export class VoksaPixelBridgeDO extends DurableObject<Env> {
   private pending = new Map<string, PendingBridgeCall>();
 
   constructor(ctx: DurableObjectState, env: Env) {

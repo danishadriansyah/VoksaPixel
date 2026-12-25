@@ -1,6 +1,7 @@
 import { applyPalette, GIFEncoder, quantize, type GifRgb } from 'gifenc';
 import JSZip from 'jszip';
 import type { EngineExportConfig, Project } from '../types/editor';
+import { renderNormalMapCanvas } from './normalMap';
 import { hexToRgba } from './pixelMath';
 import { renderCompositeFrame } from './renderer';
 
@@ -388,6 +389,7 @@ export async function exportGameEngineZipBlob(
   config: EngineExportConfig
 ): Promise<Blob> {
   const { canvas, layout } = renderGameEngineSpritesheetCanvas(project, fps, config);
+  const normalCanvas = renderNormalMapCanvas(canvas);
 
   const pngBlob = await new Promise<Blob>((resolve, reject) => {
     canvas.toBlob((blob) => {
@@ -396,8 +398,16 @@ export async function exportGameEngineZipBlob(
     }, 'image/png');
   });
 
+  const normalBlob = await new Promise<Blob>((resolve, reject) => {
+    normalCanvas.toBlob((blob) => {
+      if (blob) resolve(blob);
+      else reject(new Error('Failed to encode spritesheet_normal.png'));
+    }, 'image/png');
+  });
+
   const zip = new JSZip();
   zip.file('spritesheet.png', pngBlob);
+  zip.file('spritesheet_normal.png', normalBlob);
   zip.file('spritesheet.json', JSON.stringify(layout.metadata, null, 2));
 
   return zip.generateAsync({ type: 'blob' });

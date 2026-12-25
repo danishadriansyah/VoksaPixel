@@ -3,6 +3,7 @@ import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
 import { applyCommands, createProject } from '../commandDispatcher';
 import { computeSpritesheetLayout, getEnabledFrameIndices } from '../exporters';
+import { generateNormalMapPixels } from '../normalMap';
 import {
   buildStableSyncAssetId,
   buildVoksaEngineSyncPayloadFromDataUrl,
@@ -970,5 +971,47 @@ describe('AI Full Automation commands (26-command engine)', () => {
     expect(normalizeVoksaEngineUrl('https://voksa-engine.netlify.app')).toBe(
       'https://voksa-engine.netlify.app'
     );
+
+    const payloadWithNormal = buildVoksaEngineSyncPayloadFromDataUrl(
+      project,
+      8,
+      { scale: 1, columns: 2, padding: 1 },
+      'data:image/png;base64,TESTDATA',
+      'data:image/png;base64,NORMALDATA'
+    );
+    expect(payloadWithNormal.normalMapDataUrl).toBe('data:image/png;base64,NORMALDATA');
+  });
+
+  it('generates valid tangent-space 2D normal map pixels for flat, gradient, and transparent sprites', () => {
+    // 3x3 uniform opaque square -> flat normal (128, 128, 255, 255)
+    const flat = new Uint8ClampedArray(3 * 3 * 4);
+    for (let i = 0; i < 9; i++) {
+      flat[i * 4] = 180;
+      flat[i * 4 + 1] = 180;
+      flat[i * 4 + 2] = 180;
+      flat[i * 4 + 3] = 255;
+    }
+    const flatOut = generateNormalMapPixels(flat, 3, 3);
+    expect([flatOut[4 * 4], flatOut[4 * 4 + 1], flatOut[4 * 4 + 2], flatOut[4 * 4 + 3]]).toEqual([
+      128, 128, 255, 255,
+    ]);
+
+    // 5x5 sprite with transparent border -> left edge tilts left (R < 128), right edge tilts right (R > 128)
+    const sprite = new Uint8ClampedArray(5 * 5 * 4);
+    for (let y = 1; y <= 3; y++) {
+      for (let x = 1; x <= 3; x++) {
+        const p = (y * 5 + x) * 4;
+        sprite[p] = 200;
+        sprite[p + 1] = 150;
+        sprite[p + 2] = 120;
+        sprite[p + 3] = 255;
+      }
+    }
+    const out = generateNormalMapPixels(sprite, 5, 5);
+    expect(out[3]).toBe(0); // corner remains transparent
+    const leftEdgeR = out[(2 * 5 + 1) * 4];
+    const rightEdgeR = out[(2 * 5 + 3) * 4];
+    expect(leftEdgeR).toBeLessThan(128);
+    expect(rightEdgeR).toBeGreaterThan(128);
   });
 });

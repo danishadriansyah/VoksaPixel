@@ -5,6 +5,7 @@ import {
   sanitizeFilename,
   type GameEngineMetadata,
 } from './exporters';
+import { renderNormalMapCanvas } from './normalMap';
 
 export const VOKSA_SYNC_CHANNEL = 'voksa_ecosystem_sync';
 export const VOKSA_ENGINE_URL_STORAGE_KEY = 'voksa_pixel_engine_url';
@@ -27,6 +28,7 @@ export interface VoksaLiveSyncPayload {
   assetId: string;
   name: string;
   imageDataUrl: string;
+  normalMapDataUrl?: string;
   metadata: GameEngineMetadata;
   sheetWidth: number;
   sheetHeight: number;
@@ -82,7 +84,8 @@ export function buildVoksaEngineSyncPayloadFromDataUrl(
   project: Project,
   fps: number,
   config: EngineExportConfig,
-  imageDataUrl: string
+  imageDataUrl: string,
+  normalMapDataUrl?: string
 ): VoksaLiveSyncPayload {
   const layout = computeSpritesheetLayout(project, fps, config);
   return {
@@ -90,6 +93,7 @@ export function buildVoksaEngineSyncPayloadFromDataUrl(
     assetId: buildStableSyncAssetId(project.name),
     name: project.name.trim() || 'Voksa Sprite',
     imageDataUrl,
+    ...(normalMapDataUrl ? { normalMapDataUrl } : {}),
     metadata: layout.metadata,
     sheetWidth: layout.sheetWidth,
     sheetHeight: layout.sheetHeight,
@@ -98,7 +102,8 @@ export function buildVoksaEngineSyncPayloadFromDataUrl(
 
 /**
  * Renders the current project into a crisp pixel-art spritesheet PNG data URL
- * and wraps it in the exact `VOKSA_SPRITE_SYNC` payload consumed by Voksa Engine.
+ * plus a tangent-space normal map PNG data URL, wrapped in the exact
+ * `VOKSA_SPRITE_SYNC` payload consumed by Voksa Engine.
  */
 export function buildVoksaEngineSyncPayload(
   project: Project,
@@ -111,11 +116,13 @@ export function buildVoksaEngineSyncPayload(
     config
   );
   const imageDataUrl = canvas.toDataURL('image/png');
+  const normalMapDataUrl = renderNormalMapCanvas(canvas).toDataURL('image/png');
   return {
     type: 'VOKSA_SPRITE_SYNC',
     assetId: buildStableSyncAssetId(project.name),
     name: project.name.trim() || 'Voksa Sprite',
     imageDataUrl,
+    normalMapDataUrl,
     metadata: layout.metadata,
     sheetWidth: layout.sheetWidth,
     sheetHeight: layout.sheetHeight,

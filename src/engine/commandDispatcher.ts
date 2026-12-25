@@ -722,7 +722,12 @@ function applySingleCommand(
 
       const newLayer: Layer = {
         id: newLayerId,
-        name: cmd.name?.trim() || `Layer ${project.layers.length + 1}`,
+        name:
+          cmd.name?.trim() ||
+          (cmd.kind === 'normal'
+            ? 'Normal Map'
+            : `Layer ${project.layers.length + 1}`),
+        kind: cmd.kind ?? 'color',
         visible: true,
         locked: false,
         opacity: 1,
@@ -790,12 +795,15 @@ function applySingleCommand(
         cmd.patch.visible !== undefined ? cmd.patch.visible : current.visible;
       const nextLocked =
         cmd.patch.locked !== undefined ? cmd.patch.locked : current.locked;
+      const nextKind =
+        cmd.patch.kind !== undefined ? cmd.patch.kind : (current.kind ?? 'color');
 
       if (
         nextOpacity === current.opacity &&
         nextName === current.name &&
         nextVisible === current.visible &&
-        nextLocked === current.locked
+        nextLocked === current.locked &&
+        nextKind === (current.kind ?? 'color')
       ) {
         return { project, changed: false };
       }
@@ -804,6 +812,7 @@ function applySingleCommand(
       nextLayers[idx] = {
         ...current,
         name: nextName,
+        kind: nextKind,
         visible: nextVisible,
         locked: nextLocked,
         opacity: nextOpacity,

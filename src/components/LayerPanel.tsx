@@ -2,6 +2,7 @@ import React, { useRef, useState } from 'react';
 import {
   ArrowDown,
   ArrowUp,
+  Compass,
   Eye,
   EyeOff,
   Lock,
@@ -9,12 +10,15 @@ import {
   Trash2,
   Unlock,
 } from 'lucide-react';
+import { NORMAL_PAINT_SWATCHES } from '../engine/normalMap';
 import { useEditorStore } from '../store/useEditorStore';
 
 export const LayerPanel: React.FC = () => {
   const layers = useEditorStore((s) => s.project.layers);
   const activeLayerId = useEditorStore((s) => s.activeLayerId);
+  const activeColor = useEditorStore((s) => s.activeColor);
   const setActiveLayerId = useEditorStore((s) => s.setActiveLayerId);
+  const setActiveColor = useEditorStore((s) => s.setActiveColor);
   const executeCommands = useEditorStore((s) => s.executeCommands);
 
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -46,11 +50,23 @@ export const LayerPanel: React.FC = () => {
           <button
             type="button"
             onClick={() => executeCommands([{ type: 'CREATE_LAYER' }])}
-            title="New Layer"
+            title="New Color Layer"
             aria-label="New Layer"
             className="w-6 h-6 rounded-[3px] border border-pf-border bg-pf-elevated flex items-center justify-center text-pf-text hover:bg-pf-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pf-copper transition-colors duration-100"
           >
             <Plus size={12} />
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              executeCommands([{ type: 'CREATE_LAYER', kind: 'normal', name: 'Normal Map' }]);
+              setActiveColor('#8080ff');
+            }}
+            title="New Normal Map Paint Layer (for Voksa Engine HD-2D Lighting)"
+            aria-label="New Normal Layer"
+            className="w-6 h-6 rounded-[3px] border border-[#5cd6ed]/50 bg-[#004e5a]/50 flex items-center justify-center text-[#5cd6ed] hover:bg-[#5cd6ed] hover:text-[#1a0a00] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pf-copper transition-colors duration-100"
+          >
+            <Compass size={12} />
           </button>
           <button
             type="button"
@@ -137,6 +153,36 @@ export const LayerPanel: React.FC = () => {
           <span className="w-8 text-right font-mono tabular-nums text-pf-text">
             {Math.round(activeLayer.opacity * 100)}%
           </span>
+        </div>
+      )}
+
+      {/* Normal Direction Brush Swatches when a Manual Normal Layer is active */}
+      {activeLayer?.kind === 'normal' && (
+        <div className="px-3 py-2 border-b border-pf-border bg-[#004e5a]/20 space-y-1.5 shrink-0">
+          <div className="flex items-center justify-between text-[10px]">
+            <span className="font-semibold uppercase tracking-wider text-[#5cd6ed]">
+              Normal Brush Direction
+            </span>
+            <span className="font-mono text-pf-muted">{activeColor.toUpperCase()}</span>
+          </div>
+          <div className="grid grid-cols-3 gap-1">
+            {NORMAL_PAINT_SWATCHES.map((sw) => (
+              <button
+                key={sw.id}
+                type="button"
+                title={`${sw.label} (${sw.hex})`}
+                onClick={() => setActiveColor(sw.hex)}
+                className={`h-6 rounded-[3px] border text-[11px] font-mono font-bold flex items-center justify-center gap-1 transition-colors ${
+                  activeColor.toLowerCase() === sw.hex
+                    ? 'border-white ring-1 ring-[#5cd6ed]'
+                    : 'border-pf-border hover:border-[#5cd6ed]'
+                }`}
+                style={{ backgroundColor: sw.hex, color: '#0d0e13' }}
+              >
+                <span>{sw.arrow}</span>
+              </button>
+            ))}
+          </div>
         </div>
       )}
 
@@ -228,6 +274,11 @@ export const LayerPanel: React.FC = () => {
                     {layer.name}
                   </span>
                   <span className="shrink-0 flex items-center gap-1">
+                    {layer.kind === 'normal' && (
+                      <span className="rounded bg-[#004e5a]/70 border border-[#5cd6ed]/50 px-1 font-mono text-[9px] text-[#5cd6ed]">
+                        NRM
+                      </span>
+                    )}
                     {!layer.visible && (
                       <span className="rounded bg-pf-bar px-1 text-[9px] text-pf-muted">
                         Off

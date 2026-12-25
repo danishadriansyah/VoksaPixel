@@ -61,7 +61,8 @@ export function renderCompositeFrame(
   targetCanvas?: HTMLCanvasElement,
   strokePreview?: StrokePreview | null,
   poolPrefix = 'composite',
-  floatingSelection?: FloatingSelection | null
+  floatingSelection?: FloatingSelection | null,
+  layerFilter: 'all' | 'color' | 'normal' = 'all'
 ): HTMLCanvasElement {
   const { width, height, layers } = project;
   const out = targetCanvas ?? getOffscreenCanvas(`${poolPrefix}_out`, width, height);
@@ -140,6 +141,9 @@ export function renderCompositeFrame(
   for (let i = 0; i < layers.length; i++) {
     const layer = layers[i];
     if (!layer.visible || layer.opacity <= 0) continue;
+    const lKind = layer.kind ?? 'color';
+    if (layerFilter === 'color' && lKind === 'normal') continue;
+    if (layerFilter === 'normal' && lKind !== 'normal') continue;
 
     const frame = layer.frames[frameIndex];
     if (!frame) continue;

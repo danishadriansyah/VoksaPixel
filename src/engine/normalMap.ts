@@ -121,12 +121,67 @@ export function generateNormalMapPixels(
   return out;
 }
 
+export interface NormalPaintSwatch {
+  id: string;
+  label: string;
+  arrow: string;
+  hex: string;
+}
+
 /**
- * Generates an offscreen canvas containing the tangent-space normal map of `sourceCanvas`.
+ * 9 ready-to-paint OpenGL tangent-space normal directions for manual HD-2D shading.
+ * Flat surface = #8080FF (128, 128, 255).
+ */
+export const NORMAL_PAINT_SWATCHES: NormalPaintSwatch[] = [
+  { id: 'tl', label: 'Top-Left', arrow: '↖', hex: '#38d9a9' },
+  { id: 'top', label: 'Top (+Y)', arrow: '↑', hex: '#80f0c8' },
+  { id: 'tr', label: 'Top-Right', arrow: '↗', hex: '#c8d9a9' },
+  { id: 'left', label: 'Left (-X)', arrow: '←', hex: '#1080c8' },
+  { id: 'flat', label: 'Flat (+Z)', arrow: '●', hex: '#8080ff' },
+  { id: 'right', label: 'Right (+X)', arrow: '→', hex: '#f080c8' },
+  { id: 'bl', label: 'Bottom-Left', arrow: '↙', hex: '#3826a9' },
+  { id: 'bottom', label: 'Bottom (-Y)', arrow: '↓', hex: '#8010c8' },
+  { id: 'br', label: 'Bottom-Right', arrow: '↘', hex: '#c826a9' },
+];
+
+/**
+ * Pure CPU compositor: overlays manually painted normal pixels onto an Auto-Sobel base normal map
+ * while preserving the diffuse sprite's exact alpha silhouette.
+ */
+export function compositeNormalPixels(
+  diffuseRgba: Uint8ClampedArray,
+  manualNormalRgba: Uint8ClampedArray | null,
+  width: number,
+  height: number,
+  options?: NormalMapOptions
+): Uint8ClampedArray {
+  const base = generateNormalMapPixels(diffuseRgba, width, height, options);
+  if (!manualNormalRgba || manualNormalRgba.length < width * height * 4) {
+    return base;
+  }
+  const out = new Uint8ClampedArray(base);
+  for (let i = 0; i < width * height; i++) {
+    const p = i * 4;
+    const diffA = diffuseRgba[p + 3];
+    const manA = manualNormalRgba[p + 3];
+    if (diffA === 0 || manA === 0) continue;
+    const blend = manA / 255;
+    out[p] = Math.round(out[p] * (1 - blend) + manualNormalRgba[p] * blend);
+    out[p + 1] = Math.round(out[p + 1] * (1 - blend) + manualNormalRgba[p + 1] * blend);
+    out[p + 2] = Math.round(out[p + 2] * (1 - blend) + manualNormalRgba[p + 2] * blend);
+    out[p + 3] = diffA;
+  }
+  return out;
+}
+
+/**
+ * Generates an offscreen canvas containing the tangent-space normal map of `sourceCanvas`,
+ * optionally compositing a manually painted normal canvas on top.
  */
 export function renderNormalMapCanvas(
   sourceCanvas: HTMLCanvasElement,
-  options?: NormalMapOptions
+  options?: NormalMapOptions,
+  manualNormalCanvas?: HTMLCanvasElement | null
 ): HTMLCanvasElement {
   const w = sourceCanvas.width;
   const h = sourceCanvas.height;
@@ -140,7 +195,17 @@ export function renderNormalMapCanvas(
 
   outCtx.imageSmoothingEnabled = false;
   const srcImage = srcCtx.getImageData(0, 0, w, h);
-  const normalPixels = generateNormalMapPixels(srcImage.data, w, h, options);
+  const manualData =
+    manualNormalCanvas && manualNormalCanvas.width === w && manualNormalCanvas.height === h
+      ? manualNormalCanvas.getContext('2d')?.getImageData(0, 0, w, h).data ?? null
+      : null;
+  const normalPixels = compositeNormalPixels(
+    srcImage.data,
+    manualData,
+    w,
+    h,
+    options
+  );
   const normalImage = outCtx.createImageData(w, h);
   normalImage.data.set(normalPixels);
   outCtx.putImageData(normalImage, 0, 0);

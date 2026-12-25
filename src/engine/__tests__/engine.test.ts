@@ -3,7 +3,11 @@ import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
 import { applyCommands, createProject } from '../commandDispatcher';
 import { computeSpritesheetLayout, getEnabledFrameIndices } from '../exporters';
-import { generateNormalMapPixels } from '../normalMap';
+import {
+  compositeNormalPixels,
+  generateNormalMapPixels,
+  NORMAL_PAINT_SWATCHES,
+} from '../normalMap';
 import {
   buildStableSyncAssetId,
   buildVoksaEngineSyncPayloadFromDataUrl,
@@ -1013,5 +1017,29 @@ describe('AI Full Automation commands (26-command engine)', () => {
     const rightEdgeR = out[(2 * 5 + 3) * 4];
     expect(leftEdgeR).toBeLessThan(128);
     expect(rightEdgeR).toBeGreaterThan(128);
+  });
+
+  it('supports manual normal paint layers and composites painted normals onto Auto-Sobel output', () => {
+    let project = createProject(4, 4, 'NormalKnight');
+    project = applyCommands(project, [
+      { type: 'CREATE_LAYER', kind: 'normal', name: 'Normal Map' },
+    ]).project;
+    expect(project.layers[1].kind).toBe('normal');
+    expect(NORMAL_PAINT_SWATCHES).toHaveLength(9);
+
+    // 2x2 opaque diffuse + manual normal painting pixel (0,0) right-facing (240, 128, 200, 255)
+    const diffuse = new Uint8ClampedArray([
+      180, 180, 180, 255, 180, 180, 180, 255,
+      180, 180, 180, 255, 180, 180, 180, 0,
+    ]);
+    const manual = new Uint8ClampedArray([
+      240, 128, 200, 255, 0, 0, 0, 0,
+      0, 0, 0, 0, 240, 128, 200, 255,
+    ]);
+    const comp = compositeNormalPixels(diffuse, manual, 2, 2);
+    // Pixel 0 receives manual normal paint
+    expect([comp[0], comp[1], comp[2], comp[3]]).toEqual([240, 128, 200, 255]);
+    // Pixel 3 is transparent in diffuse -> remains transparent even if manual layer painted over it!
+    expect(comp[3 * 4 + 3]).toBe(0);
   });
 });

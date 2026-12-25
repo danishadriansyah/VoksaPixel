@@ -22,9 +22,13 @@ export interface LayerFrame {
   cel: Cel;
 }
 
+export type LayerKind = 'color' | 'normal';
+
 export interface Layer {
   id: string;
   name: string;
+  /** 'color' (default diffuse sprite) or 'normal' (manual tangent-space normal paint layer for Voksa Engine) */
+  kind?: LayerKind;
   visible: boolean;
   locked: boolean;
   opacity: number; // 0..1
@@ -235,6 +239,7 @@ export type CanvasCommand =
       type: 'CREATE_LAYER';
       layerId?: string;
       name?: string;
+      kind?: LayerKind;
       insertIndex?: number;
     }
   | {
@@ -249,7 +254,7 @@ export type CanvasCommand =
   | {
       type: 'UPDATE_LAYER';
       layerId: string;
-      patch: Partial<Pick<Layer, 'name' | 'visible' | 'locked' | 'opacity'>>;
+      patch: Partial<Pick<Layer, 'name' | 'kind' | 'visible' | 'locked' | 'opacity'>>;
     }
   | {
       type: 'ADD_FRAME';

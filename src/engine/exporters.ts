@@ -355,7 +355,8 @@ export function renderGameEngineSpritesheetCanvas(
   project: Project,
   fps: number,
   config: EngineExportConfig,
-  targetCanvas?: HTMLCanvasElement
+  targetCanvas?: HTMLCanvasElement,
+  layerFilter: 'color' | 'normal' = 'color'
 ): { canvas: HTMLCanvasElement; layout: SpritesheetLayout } {
   const activeIndices = getEnabledFrameIndices(project);
   const layout = computeSpritesheetLayout(project, fps, config);
@@ -375,12 +376,29 @@ export function renderGameEngineSpritesheetCanvas(
       activeIndices[i],
       frameCanvas,
       null,
-      'export_engine_sheet'
+      `export_engine_${layerFilter}`,
+      null,
+      layerFilter
     );
     ctx.drawImage(frameCanvas, f.x, f.y, f.w, f.h);
   }
 
   return { canvas: sheet, layout };
+}
+
+export function renderGameEngineNormalSheetCanvas(
+  project: Project,
+  fps: number,
+  config: EngineExportConfig,
+  diffuseCanvas: HTMLCanvasElement
+): HTMLCanvasElement {
+  const hasManualNormal = project.layers.some(
+    (l) => l.visible && l.kind === 'normal'
+  );
+  const manualSheet = hasManualNormal
+    ? renderGameEngineSpritesheetCanvas(project, fps, config, undefined, 'normal').canvas
+    : null;
+  return renderNormalMapCanvas(diffuseCanvas, undefined, manualSheet);
 }
 
 export async function exportGameEngineZipBlob(
@@ -389,7 +407,7 @@ export async function exportGameEngineZipBlob(
   config: EngineExportConfig
 ): Promise<Blob> {
   const { canvas, layout } = renderGameEngineSpritesheetCanvas(project, fps, config);
-  const normalCanvas = renderNormalMapCanvas(canvas);
+  const normalCanvas = renderGameEngineNormalSheetCanvas(project, fps, config, canvas);
 
   const pngBlob = await new Promise<Blob>((resolve, reject) => {
     canvas.toBlob((blob) => {

@@ -1,11 +1,11 @@
 import type { EngineExportConfig, Project } from '../types/editor';
 import {
   computeSpritesheetLayout,
+  renderGameEngineNormalSheetCanvas,
   renderGameEngineSpritesheetCanvas,
   sanitizeFilename,
   type GameEngineMetadata,
 } from './exporters';
-import { renderNormalMapCanvas } from './normalMap';
 
 export const VOKSA_SYNC_CHANNEL = 'voksa_ecosystem_sync';
 export const VOKSA_ENGINE_URL_STORAGE_KEY = 'voksa_pixel_engine_url';
@@ -116,7 +116,12 @@ export function buildVoksaEngineSyncPayload(
     config
   );
   const imageDataUrl = canvas.toDataURL('image/png');
-  const normalMapDataUrl = renderNormalMapCanvas(canvas).toDataURL('image/png');
+  const normalMapDataUrl = renderGameEngineNormalSheetCanvas(
+    project,
+    fps,
+    config,
+    canvas
+  ).toDataURL('image/png');
   return {
     type: 'VOKSA_SPRITE_SYNC',
     assetId: buildStableSyncAssetId(project.name),
